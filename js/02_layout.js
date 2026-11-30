@@ -13,14 +13,33 @@ function header() {
 }
 // «🎄 Штоллен» — всегда первая и закреплена у всех, кроме точек Яндекс/Узум (личный порядок её не двигает)
 const TAB_PIN = ['sht', '🎄 Штоллен'];
-function tabPinned() { return !!me && !(me.orderer && !me.isAdmin) && (me.tabsOff || []).indexOf(TAB_PIN[0]) < 0; }   // выключили в «Управление» → «Вкладки» — нет ни у кого
-function tabsList() { return (tabPinned() ? [TAB_PIN] : []).concat(sortTabs(tabsBase())); }
+function tabPinned() { return !!me && !(me.orderer && !me.isAdmin); }   // выключили в «Управление» → «Вкладки» — остаётся первой, но с замком
+function tabsList() { return (tabPinned() ? [TAB_PIN] : []).concat(sortTabs(tabsBase())); }   // все вкладки панели, и с замком тоже
+function tabsOpen() { return tabsList().filter(x => !tabLock(x[0])); }   // куда можно зайти
+// замок (с 01.12): '' — открыта, 'acc' — закрыли человеку в «Управление» → «Персонал», 'off' — выключена у всех в «Управление» → «Вкладки».
+// Какие вкладки показывать с замком, решает бот (me.lock, acLocked в 19b_access.gs): только те, что человеку положены, а не совсем чужие
+function tabLock(k) {
+  if (!me || (me.orderer && !me.isAdmin)) return '';
+  const off = (me.tabsOff || []).indexOf(k) >= 0;
+  if (k === TAB_PIN[0]) return off ? 'off' : '';
+  if ((me.lock || []).indexOf(k) < 0) return '';
+  return off ? 'off' : 'acc';
+}
+const tabName = k => k === TAB_PIN[0] ? 'Штоллен' : (TAB_ALL.find(x => x[0] === k) || [k, k])[1];
+function tabLocked(b) {   // нажали на вкладку с замком — не открываем, объясняем и «трясём» её
+  const k = b.dataset.tab, why = tabLock(k);
+  haptic('error');
+  b.classList.remove('nope'); void b.offsetWidth; b.classList.add('nope');
+  toast(why === 'off' ? `🔒 Вкладка «${tabName(k)}» сейчас выключена для всех` + (me.mgmt ? '. Включить: Управление → Вкладки' : '')
+    : `🔒 У тебя нет доступа к вкладке «${tabName(k)}». Попроси администратора`);
+}
 const TAB_ALL = [['today', 'Сегодня'], ['count', 'Закрытие'], ['cash', 'Наличные'], ['tasks', 'Задачи'], ['events', 'События'], ['grafik', 'График'], ['fridge', 'Холодильник'], ['tk', 'Техкарты'], ['regs', 'Регламент'],
   ['preps', 'Заготовки'], ['staff', 'Команда'], ['history', 'История'], ['mgmt', 'Управление']];
 function tabsBase() {
   if (me.orderer && !me.isAdmin) return me.grWe && me.grTab ? [['order', 'Заказ'], ['grafik', 'График']] : [['order', 'Заказ']];   // Азиз: сб/вс в Рассвете
   const tasksLbl = 'Задачи' + (me.openTasks ? `<span class="tabcount">${me.openTasks}</span>` : '');
-  if (Array.isArray(me.acc)) return TAB_ALL.filter(x => me.acc.indexOf(x[0]) >= 0).map(x => x[0] === 'tasks' ? ['tasks', tasksLbl] : x);   // «Управление» → «Персонал» (бот считает сам)
+  if (Array.isArray(me.acc)) return TAB_ALL.filter(x => me.acc.indexOf(x[0]) >= 0 || (me.lock || []).indexOf(x[0]) >= 0)   // «Управление» → «Персонал» (бот считает сам); закрытые — на своём месте, с замком
+    .map(x => x[0] === 'tasks' && me.acc.indexOf('tasks') >= 0 ? ['tasks', tasksLbl] : x);
   const t = [['today', 'Сегодня'], ['count', 'Закрытие'], ['cash', 'Наличные'], ['tasks', tasksLbl], ['events', 'События'], ['fridge', 'Холодильник'], ['tk', 'Техкарты'], ['regs', 'Регламент']];
   if (me.isAdmin || (me.grTab && !me.isOwner && (me.statuses || {})[me.name] !== 'управляющий')) t.splice(5, 0, ['grafik', 'График']);   // владельцам и управляющим не нужна
   if (me.isAdmin) t.push(['preps', 'Заготовки'], ['staff', 'Команда'], ['history', 'История']);
@@ -122,6 +141,7 @@ const TAB_ICO = {
   order: '<path d="M5 8h14l-1 12.5H6z"/><path d="M9 8V6.5a3 3 0 0 1 6 0V8"/>'
 };
 const tabIco = k => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${TAB_ICO[k] || TAB_ICO.today}</svg>`;
+const TAB_LK = '<i class="lk" aria-label="закрыта"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="10.5" width="14" height="10" rx="2.5" fill="currentColor"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/></svg></i>';   // замок на иконке
 const tabLbl = (k, l) => k === TAB_PIN[0] ? 'Штоллен' : l;   // у «🎄 Штоллен» ёлка уже в иконке
 function tabbar() {
   let nav = document.getElementById('tabbar');
@@ -133,6 +153,7 @@ function tabbar() {
   initTabDrag(bar);
   bar.addEventListener('click', e => {
     const b = e.target.closest('.tab'); if (!b || b.dataset.tab === tab || Date.now() - tabDragEnd < 400) return;
+    if (b.classList.contains('lock')) return tabLocked(b);
     try { tg.HapticFeedback.selectionChanged(); } catch (er) {}
     tab = b.dataset.tab; lastResult = null; render(); window.scrollTo(0, 0);
   });
@@ -170,7 +191,8 @@ function moveInd(anim) {
 function drawTabbar(tl) {
   const nav = tabbar(), bar = nav.firstChild;
   document.body.classList.toggle('hasbar', tl.length > 1);   // одна вкладка (точки Яндекс/Узум) — панель не нужна
-  const html = tl.map(([k, l]) => `<button class="tab" role="tab" data-tab="${k}">${tabIco(k)}<span class="tl">${tabLbl(k, l)}</span></button>`).join('');
+  const html = tl.map(([k, l]) => { const lk = tabLock(k);
+    return `<button class="tab${lk ? ' lock' : ''}" role="tab" data-tab="${k}"${lk ? ' aria-disabled="true"' : ''}>${tabIco(k)}${lk ? TAB_LK : ''}<span class="tl">${tabLbl(k, l)}</span></button>`; }).join('');
   if (bar.dataset.sig !== html) {   // поменялся набор, порядок или число задач — пересобрать, плашку поставить на прошлое место
     bar.dataset.sig = html;
     bar.innerHTML = '<i class="tab-ind" style="transition:none;opacity:0"></i>' + html;
@@ -228,8 +250,8 @@ function netBanner() {   // пропал интернет — плашка св�
 
 render.seq = 0;
 async function render() {
-  const tl0 = tabsList();   // вкладку закрыли в «Персонале» — на первую доступную
-  if (tl0.length && (tab === TAB_PIN[0] || TAB_ALL.some(x => x[0] === tab)) &&!tl0.some(x => x[0] === tab)) tab = tl0[0][0];
+  const tl0 = tabsList(), op = tabsOpen();   // вкладку закрыли (замок или её нет) — на первую доступную
+  if (op.length && (tab === TAB_PIN[0] || TAB_ALL.some(x => x[0] === tab)) && !op.some(x => x[0] === tab)) tab = op[0][0];
   const my = ++render.seq;
   // та же вкладка — после перерисовки остаёмся на том же месте экрана (иначе прыгает наверх)
   const keep = tab === render.lastTab && !render.toTop, y = window.scrollY;

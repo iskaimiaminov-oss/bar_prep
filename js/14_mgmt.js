@@ -256,7 +256,7 @@ function acBind() {
 let toD = null;
 function toView() {
   const lock = l => `<div class="mgrow acrow"><div class="mgtxt"><b>${l}</b><span>всегда показывается</span></div></div>`;
-  return card(`<h2>🗂 Вкладки</h2><p class="sub">Выключил — вкладка пропадает у всех, и у тебя тоже, бот не даст ей пользоваться. Включил — снова видна тем, кому разрешено в «Персонале»</p>`
+  return card(`<h2>🗂 Вкладки</h2><p class="sub">Выключил — у всех, и у тебя тоже, вкладка остаётся в панели с замком 🔒: открыть нельзя, бот не даст ей пользоваться. Включил — снова видна тем, кому разрешено в «Персонале»</p>`
     + lock('Сегодня') + toD.tabs.map(t => `<div class="mgrow acrow ${t.on ? '' : 'off'}"><div class="mgtxt"><b>${esc(t.l)}</b><span>${t.on ? 'показывается' : 'скрыта у всех'}</span></div>
       <label class="mgsw" data-tok="${esc(t.k)}"><input type="checkbox" ${t.on ? 'checked' : ''} aria-label="${esc(t.l)}"><i></i></label></div>`).join('') + lock('Управление'));
 }
@@ -268,7 +268,7 @@ function toBind() {
       try { toD = await call('toSave', { k, on }); haptic('success'); }
       catch (e) { inp.checked = !on; toast(e.message); return; }
       me.tabsOff = toD.tabs.filter(t => !t.on).map(t => t.k);
-      if (Array.isArray(me.acc)) me.acc = me.acc.filter(x => x !== k);
+      if (Array.isArray(me.acc) && me.acc.indexOf(k) >= 0) { me.acc = me.acc.filter(x => x !== k); me.lock = (me.lock || []).concat(k); }   // была у тебя — теперь с замком
       if (k === 'grafik' && !on) me.grTab = false;
       if (on) { try { Object.assign(me, await call('me')); } catch (e) {} }   // включили — кому видно, считает бот по «Персоналу»
       const y = window.scrollY; render().then(() => window.scrollTo(0, y));

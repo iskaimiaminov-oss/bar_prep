@@ -78,6 +78,11 @@
   .tab .tl{line-height:1}
   .tab .tabcount{position:absolute;top:3px;left:calc(50% + 6px);margin:0;min-width:17px;height:17px;font-size:10.5px;box-shadow:0 0 0 2px var(--bar)}
   .tab.on .tabcount{box-shadow:0 0 0 2px var(--olive)}
+  .tab.lock>svg,.tab.lock .tl{opacity:.5}   /* вкладка с замком (с 01.12): видна на своём месте, но не открывается */
+  .tab .lk{position:absolute;top:5px;left:calc(50% + 4px);width:16px;height:16px;border-radius:50%;background:var(--bar-ink);color:var(--bar);display:grid;place-items:center;box-shadow:0 0 0 2px var(--bar)}
+  .tab .lk svg{width:10px;height:10px;transform:none!important}
+  .tab.nope{animation:tabNope .38s ease}
+  @keyframes tabNope{20%{transform:translateX(-4px)}40%{transform:translateX(4px)}60%{transform:translateX(-3px)}80%{transform:translateX(2px)}}
   .tab-ind{position:absolute;top:0;left:0;height:54px;width:0;border-radius:999px;background:var(--olive);z-index:0;pointer-events:none;
     box-shadow:inset 0 1px 0 rgba(255,255,255,.25);transition:transform .42s cubic-bezier(.32,1.25,.5,1),width .42s cubic-bezier(.32,1.25,.5,1),opacity .2s}
   .tab{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
@@ -150,6 +155,7 @@
   @keyframes okDraw{to{stroke-dashoffset:0}}
   .cu{font-variant-numeric:tabular-nums}
   @media (prefers-reduced-motion:reduce){
+    .tab.nope{animation:none!important}
     .tab-ind,#tabbar,.tab svg,main>*,.dock{transition:none!important;animation:none!important}
     .sk,.wifi path,.wifi circle,.ldots i,button.wait::after{animation-duration:3s!important}
     .okmark{animation:okFade 1.2s linear forwards}
