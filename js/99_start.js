@@ -69,8 +69,10 @@ function initPull() {
   try { tg.onEvent('themeChanged', applyTheme); } catch (e) {}
   try { tg.disableVerticalSwipes && tg.disableVerticalSwipes(); } catch (e) {}
   if (!API) return fail('🔌', 'Нет адреса сервера', 'Открой приложение кнопкой в боте.');
+  const slowBoot = setTimeout(() => { const m = document.getElementById('bootMsg'); if (m) m.textContent = 'Медленный интернет — ещё чуть-чуть…'; }, 5000);
   try {
     await boot();
+    clearTimeout(slowBoot);
     let restored = me.canClose && loadDraft();
     const h = new Date().getHours();
     if (me.canClose && (h >= 20 || h < 3)) tab = 'count';
@@ -82,5 +84,10 @@ function initPull() {
     prefetch();
     if (restored) setTimeout(() => toast('Черновик закрытия восстановлен ✍️'), 400);
     initKeyboard();
-  } catch (e) { fail('🔒', esc(e.message), ''); }
+  } catch (e) {
+    clearTimeout(slowBoot);
+    if (!netErr(e)) return fail('🔒', esc(e.message), '');
+    app.innerHTML = '<main style="padding-top:40px">' + netCard(e) + '</main>';   // нет связи — «Повторить» перезапускает приложение
+    app.querySelector('[data-retry]').onclick = () => location.reload();
+  }
 })();

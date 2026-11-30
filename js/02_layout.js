@@ -76,6 +76,7 @@ function tabFinish() {
   clearTimeout(s.raf); tabDragEnd = Date.now(); tabDragOn = false;
   const bar = s.bar, el = s.el;
   bar.classList.remove('drag'); el.classList.remove('lift'); el.style.transform = '';
+  setTimeout(() => moveInd(true), 0);   // плашка активной — на новое место вкладки
   const all = [...bar.querySelectorAll('.tab')].map(t => t.dataset.tab), ord = all.filter(k => k !== TAB_PIN[0]);
   if (all.join() === tabsList().map(x => x[0]).join()) return;
   if (all[0] !== TAB_PIN[0] && tabPinned()) setTimeout(render, 0);   // перетащили что-то перед закреплённой — вернём её первой
@@ -101,12 +102,89 @@ function initTabDrag(bar) {
   window.addEventListener('pointercancel', e => { if (tabSt && e.pointerId === tabSt.id) tabFinish(); });
   window.addEventListener('touchmove', e => { if (tabDragOn) e.preventDefault(); }, { passive: false });
 }
-// iOS (Телеграм): прилипшая полоса вкладок с прокруткой вбок иногда не рисуется, пока не коснёшься экрана —
-// после отрисовки и после смены размера окна (tg.expand) чуть «шевелим» её, чтобы браузер перерисовал
-function tabsRepaint() {
-  const b = app.querySelector('.tabs'); if (!b) return;
+// ---- нижняя панель вкладок (с 30.11): плавающая «таблетка» снизу, иконка + название, плашка активной переезжает ----
+// Панель живёт вне #app и не пересоздаётся при каждой отрисовке — поэтому плашка едет плавно, а не прыгает
+const TAB_ICO = {
+  sht: '<path d="M12 2.5l4.5 6h-2.2l3.7 5h-2.5l3.5 5H5l3.5-5H6l3.7-5H7.5z"/><path d="M12 18.5V22"/>',
+  today: '<path d="M3 18h18M6.5 18a5.5 5.5 0 0 1 11 0M12 4.5v3M5.3 10.3l1.6 1.4M18.7 10.3l-1.6 1.4M8.5 21.5h7"/>',
+  count: '<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>',
+  cash: '<rect x="2.5" y="6" width="19" height="12" rx="2.5"/><circle cx="12" cy="12" r="2.6"/><path d="M6 9.5v5M18 9.5v5"/>',
+  tasks: '<rect x="4" y="4" width="16" height="16" rx="4.5"/><path d="M8.5 12.2l2.4 2.4 4.6-5"/>',
+  events: '<path d="M12 3l2.3 5.4 5.7.5-4.3 3.8 1.3 5.6L12 15.3l-5 3 1.3-5.6L4 8.9l5.7-.5z"/>',
+  grafik: '<rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
+  fridge: '<rect x="5.5" y="2.5" width="13" height="19" rx="3"/><path d="M5.5 10h13M9 6v1.5M9 13v3"/>',
+  tk: '<path d="M5 4.5A1.5 1.5 0 0 1 6.5 3H19v18H6.5A1.5 1.5 0 0 1 5 19.5z"/><path d="M5 17.5A1.5 1.5 0 0 1 6.5 16H19M9 7.5h6"/>',
+  regs: '<rect x="5" y="4" width="14" height="17" rx="2.5"/><path d="M9 4V2.8h6V4M8.5 10h7M8.5 13.5h7M8.5 17h4"/>',
+  preps: '<path d="M8 3h8M8.5 3v2.5L6.5 8v10.5A2.5 2.5 0 0 0 9 21h6a2.5 2.5 0 0 0 2.5-2.5V8l-2-2.5V3"/><path d="M6.5 12.5h11"/>',
+  staff: '<circle cx="9" cy="8" r="3.2"/><path d="M3 19.5c.6-3.3 3-5 6-5s5.4 1.7 6 5"/><path d="M15.5 4.9a3.2 3.2 0 0 1 0 6.2M17.5 14.8c1.9.6 3.1 2.2 3.5 4.7"/>',
+  history: '<path d="M3.5 12a8.5 8.5 0 1 0 2.5-6"/><path d="M3 4v4.5h4.5"/><path d="M12 7.5V12l3 2"/>',
+  mgmt: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
+  order: '<path d="M5 8h14l-1 12.5H6z"/><path d="M9 8V6.5a3 3 0 0 1 6 0V8"/>'
+};
+const tabIco = k => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${TAB_ICO[k] || TAB_ICO.today}</svg>`;
+const tabLbl = (k, l) => k === TAB_PIN[0] ? 'Штоллен' : l;   // у «🎄 Штоллен» ёлка уже в иконке
+function tabbar() {
+  let nav = document.getElementById('tabbar');
+  if (nav) return nav;
+  nav = document.createElement('nav'); nav.id = 'tabbar';
+  nav.innerHTML = '<div class="tabs" role="tablist"></div>';
+  document.body.appendChild(nav);
+  const bar = nav.firstChild;
+  initTabDrag(bar);
+  bar.addEventListener('click', e => {
+    const b = e.target.closest('.tab'); if (!b || b.dataset.tab === tab || Date.now() - tabDragEnd < 400) return;
+    try { tg.HapticFeedback.selectionChanged(); } catch (er) {}
+    tab = b.dataset.tab; lastResult = null; render(); window.scrollTo(0, 0);
+  });
+  bar.addEventListener('scroll', () => { render.tabScroll = bar.scrollLeft; tabEdges(bar); }, { passive: true });
+  // клавиатура открыта — панель уезжает вниз, чтобы не висеть над полем
+  const isField = el => !!el && /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) && !/^(checkbox|radio|file|button|submit)$/.test(el.type);
+  document.addEventListener('focusin', e => { if (isField(e.target)) document.body.classList.add('kb'); });
+  document.addEventListener('focusout', () => setTimeout(() => { if (!isField(document.activeElement)) document.body.classList.remove('kb'); }, 80));
+  return nav;
+}
+function tabEdges(bar) {   // мягкое затухание у края — видно, что вкладок больше и панель листается
+  const max = bar.scrollWidth - bar.clientWidth;
+  bar.classList.toggle('fl', bar.scrollLeft > 4); bar.classList.toggle('fr', bar.scrollLeft < max - 4);
+}
+function moveInd(anim) {
+  const bar = document.querySelector('#tabbar .tabs'); if (!bar) return;
+  const ind = bar.querySelector('.tab-ind'), on = bar.querySelector('.tab.on'); if (!ind) return;
+  if (!on) { ind.style.opacity = '0'; return; }   // «Профиль» — его нет в панели
+  if (!anim) ind.style.transition = 'none';
+  ind.style.opacity = '1';
+  ind.style.width = on.offsetWidth + 'px';
+  ind.style.transform = `translateX(${on.offsetLeft}px)`;
+  render.indX = on.offsetLeft; render.indW = on.offsetWidth;
+  if (!anim) { void ind.offsetWidth; ind.style.transition = ''; }
+}
+function drawTabbar(tl) {
+  const nav = tabbar(), bar = nav.firstChild;
+  document.body.classList.toggle('hasbar', tl.length > 1);   // одна вкладка (точки Яндекс/Узум) — панель не нужна
+  const html = tl.map(([k, l]) => `<button class="tab" role="tab" data-tab="${k}">${tabIco(k)}<span class="tl">${tabLbl(k, l)}</span></button>`).join('');
+  if (bar.dataset.sig !== html) {   // поменялся набор, порядок или число задач — пересобрать, плашку поставить на прошлое место
+    bar.dataset.sig = html;
+    bar.innerHTML = '<i class="tab-ind" style="transition:none;opacity:0"></i>' + html;
+    const ind = bar.firstChild;
+    if (render.indW) { ind.style.opacity = '1'; ind.style.width = render.indW + 'px'; ind.style.transform = `translateX(${render.indX}px)`; }
+    void ind.offsetWidth; ind.style.transition = '';
+  }
+  bar.querySelectorAll('.tab').forEach(b => { const on = b.dataset.tab === tab; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); });
+  moveInd(!!render.indW);
+  const on = bar.querySelector('.tab.on');
+  if (on) {
+    // первый раз — активную в центр; дальше листаем, только если вкладка у края или не видна (иначе едет сама плашка)
+    const target = Math.max(0, on.offsetLeft - (bar.clientWidth - on.offsetWidth) / 2), pad = 40;
+    const seen = on.offsetLeft - bar.scrollLeft >= pad && on.offsetLeft + on.offsetWidth - bar.scrollLeft <= bar.clientWidth - pad;
+    if (render.tabScroll == null) { bar.scrollLeft = target; render.tabScroll = target; }
+    else if (!seen) { bar.scrollTo({ left: target, behavior: 'smooth' }); render.tabScroll = target; }
+  }
+  tabEdges(bar);
+}
+function tabsRepaint() {   // iOS в Телеграме иногда не рисует закреплённую панель до касания — «шевелим»
+  const b = document.querySelector('#tabbar .tabs'); if (!b) return;
   b.style.opacity = '0.99'; void b.offsetHeight;
-  requestAnimationFrame(() => { b.style.opacity = ''; });
+  requestAnimationFrame(() => { b.style.opacity = ''; moveInd(false); });
 }
 if (!window.__tabsRp) {
   window.__tabsRp = true;
@@ -114,37 +192,61 @@ if (!window.__tabsRp) {
   window.addEventListener('resize', () => setTimeout(tabsRepaint, 30));
   window.addEventListener('pageshow', () => setTimeout(tabsRepaint, 30));
 }
+
+// ---- загрузка: скелетоны вместо пустоты, «медленный интернет», «нет связи — повторить» ----
+const netErr = e => !navigator.onLine || /failed to fetch|load failed|networkerror|network request|internet connection|json|unexpected token|<!doctype/i.test(String(e && e.message));   // только когда запрос не дошёл (или бот ответил не тем), а не любая ошибка
+const WIFI = '<svg class="wifi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path class="w3" d="M2.5 9a14 14 0 0 1 19 0"/><path class="w2" d="M5.5 12.5a9.5 9.5 0 0 1 13 0"/><path class="w1" d="M8.6 15.8a5 5 0 0 1 6.8 0"/><circle class="w0" cx="12" cy="19" r="1.2" fill="currentColor" stroke="none"/></svg>';
+function skel() {
+  const line = (w, h) => `<i class="sk" style="width:${w};height:${h || 12}px"></i>`;
+  const one = n => `<div class="card skc">${line('45%', 18)}${Array.from({ length: n }, (_, i) => `<div class="skrow"><i class="sk skdot"></i><div>${line(70 - i * 12 + '%')}${line(40 + i * 8 + '%', 10)}</div></div>`).join('')}</div>`;
+  return `<div class="skwrap" aria-busy="true" aria-label="Загружаю">${one(3)}${one(2)}<div class="slow">${WIFI}<span>Медленный интернет — ещё грузится…</span></div></div>`;
+}
+function netCard(e) {
+  const off = netErr(e);
+  return `<div class="card netc">${off ? WIFI.replace('class="wifi"', 'class="wifi off"') : '<div class="netic">⚠️</div>'}
+    <b>${off ? 'Нет связи' : 'Не получилось загрузить'}</b>
+    <p class="sub">${off ? 'Проверь интернет — и попробуй ещё раз' : esc(e && e.message || 'Что-то пошло не так')}</p>
+    <button class="btn soft" data-retry>Повторить</button></div>`;
+}
+function netBanner() {   // пропал интернет — плашка сверху; вернулся — сама исчезает
+  if (netBanner.done) return; netBanner.done = true;
+  const b = document.createElement('div'); b.id = 'offline'; b.innerHTML = WIFI + '<span>Нет интернета</span>'; document.body.appendChild(b);
+  const set = () => b.classList.toggle('show', !navigator.onLine);
+  window.addEventListener('offline', set);
+  window.addEventListener('online', () => { set(); toast('Снова онлайн ✨'); });
+  set();
+}
+
 render.seq = 0;
 async function render() {
   const tl0 = tabsList();   // вкладку закрыли в «Персонале» — на первую доступную
   if (tl0.length && (tab === TAB_PIN[0] || TAB_ALL.some(x => x[0] === tab)) &&!tl0.some(x => x[0] === tab)) tab = tl0[0][0];
-  const tabs = tl0.map(([k, l]) => `<button class="tab ${k === tab ? 'on' : ''}" data-tab="${k}">${l}</button>`).join('');
   const my = ++render.seq;
   // та же вкладка — после перерисовки остаёмся на том же месте экрана (иначе прыгает наверх)
   const keep = tab === render.lastTab && !render.toTop, y = window.scrollY;
+  // куда «въезжает» новый экран: правее в панели — справа, левее — слева, профиль — снизу
+  const ids = tl0.map(x => x[0]), i0 = ids.indexOf(render.lastTab), i1 = ids.indexOf(tab);
+  const dir = keep ? '' : tab === 'profile' || i0 < 0 || i1 < 0 ? 'in-up' : i1 > i0 ? 'in-r' : 'in-l';
   render.lastTab = tab; render.toTop = false;
   if (keep) app.style.minHeight = app.offsetHeight + 'px';
-  app.innerHTML = header() + `<div class="tabs-wrap"><div class="tabs">${tabs}</div></div><main id="main"></main>`;
-  app.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { if (b.dataset.tab === tab || Date.now() - tabDragEnd < 400) return; tab = b.dataset.tab; lastResult = null; render(); window.scrollTo(0, 0); });
+  app.innerHTML = header() + `<main id="main"></main>`;
+  drawTabbar(tl0); netBanner();
   const hb = document.getElementById('helpBtn'); if (hb) hb.onclick = openHelp;
   const mb = document.getElementById('meBtn'); if (mb) mb.onclick = () => { if (tab === 'profile') return; tab = 'profile'; render(); window.scrollTo(0, 0); };
-  // активная вкладка — по центру полосы вкладок (плавно, от прошлой позиции)
-  const bar = app.querySelector('.tabs'), on = bar && bar.querySelector('.tab.on');
-  if (bar) initTabDrag(bar);
-  if (bar && on) {
-    bar.scrollLeft = render.tabScroll || 0;
-    const target = Math.max(0, on.offsetLeft - (bar.clientWidth - on.offsetWidth) / 2);
-    requestAnimationFrame(() => { bar.scrollTo({ left: target, behavior: render.tabScroll == null ? 'auto' : 'smooth' }); setTimeout(tabsRepaint, 60); setTimeout(tabsRepaint, 400); });
-    render.tabScroll = target;
-    bar.addEventListener('scroll', () => { render.tabScroll = bar.scrollLeft; }, { passive: true });
-  }
   const main = document.getElementById('main');
-  const slow = setTimeout(() => { if (my === render.seq) main.innerHTML = card('<div class="loader" style="min-height:160px"><img src="' + LOGO + '" alt="" style="width:56px;height:56px"><span>Загружаю…</span></div>'); }, 120);
+  let slow2 = 0;
+  const slow = setTimeout(() => {
+    if (my !== render.seq) return;
+    main.innerHTML = skel();
+    slow2 = setTimeout(() => { const s = main.querySelector('.slow'); if (s && my === render.seq) s.classList.add('show'); }, 4500);
+  }, 120);
   let body = '';
-  try { body = await views[tab](); } catch (e) { body = card(`<p style="color:var(--danger);margin:0">${esc(e.message)}</p>`); }
-  clearTimeout(slow);
+  try { body = await views[tab](); } catch (e) { body = netCard(e); }
+  clearTimeout(slow); clearTimeout(slow2);
   if (my !== render.seq) return;           // пока грузилось, переключили вкладку
   main.innerHTML = body;
+  const rb = main.querySelector('[data-retry]'); if (rb) rb.onclick = () => { try { tg.HapticFeedback.impactOccurred('light'); } catch (er) {} render(); };
+  if (dir) { main.classList.add(dir); setTimeout(() => main.classList.remove(dir), 400); }
   (binds[tab] || (() => {}))();
   app.style.minHeight = '';
   if (keep) window.scrollTo(0, y);
