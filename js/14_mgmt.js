@@ -287,7 +287,7 @@ function mlView() {
   const list = all.filter(x => !mlF || x.sec === mlF), shown = list.slice(0, 60 + mlMore);
   let h = `<h2>📜 Журнал изменений</h2><p class="sub">Кто, когда и что поменял в «Управлении»: сообщения бота, доступы к вкладкам, статусы, настройки графика. Хранятся последние 300 записей</p>`;
   if (secs.length > 1) h += `<div class="chips">${[['', 'Все']].concat(secs.map(s => [s, ML_SEC[s] + ' ' + s])).map(([k, l]) => `<button class="chip ${mlF === k ? 'on' : ''}" data-mlf="${esc(k)}">${esc(l)}</button>`).join('')}</div>`;
-  if (!shown.length) return card(h + `<p class="sub" style="margin-top:12px">Пока пусто — здесь появится всё, что поменяют в «Управлении»</p>`);
+  if (!shown.length) return card(h + `<div style="margin-top:8px">${emptyMini('Пока пусто — здесь появится всё, что поменяют в «Управлении»')}</div>`);
   let day = '';
   shown.forEach(x => {
     const dd = mlDay(x.ts), tm = new Date(x.ts).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });

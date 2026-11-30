@@ -141,6 +141,15 @@ function tabbar() {
   const isField = el => !!el && /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) && !/^(checkbox|radio|file|button|submit)$/.test(el.type);
   document.addEventListener('focusin', e => { if (isField(e.target)) document.body.classList.add('kb'); });
   document.addEventListener('focusout', () => setTimeout(() => { if (!isField(document.activeElement)) document.body.classList.remove('kb'); }, 80));
+  // листаешь вниз — панель уезжает (кнопка .dock опускается к низу), чуть вверх или у самого верха — возвращается
+  let lastY = window.scrollY;
+  window.addEventListener('scroll', () => {
+    const y = Math.max(0, window.scrollY), dy = y - lastY, B = document.body;
+    if (y < 48 || (window.innerHeight + y >= document.documentElement.scrollHeight - 4 && dy < 0)) { B.classList.remove('bardown'); lastY = y; return; }
+    if (tabDragOn || document.getElementById('sheet')) { lastY = y; return; }
+    if (dy > 8) { B.classList.add('bardown'); lastY = y; }
+    else if (dy < -8) { B.classList.remove('bardown'); lastY = y; }
+  }, { passive: true });
   return nav;
 }
 function tabEdges(bar) {   // мягкое затухание у края — видно, что вкладок больше и панель листается

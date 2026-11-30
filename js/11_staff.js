@@ -36,12 +36,12 @@ Object.assign(views, {
     const c = cardData, s = c.stats, mo = c.month;
     const got = c.badges.filter(b => b.got).length;
     const who = c.people && c.people.length ? `<label class="sub" style="display:block;margin:0 0 10px">Чья карточка<select id="cardWho" style="margin-top:6px">${[me.name].concat(c.people.filter(n => n !== me.name)).map(n => `<option ${n === want ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label>` : '';
-    const tile = (v, l) => `<div class="stat"><b>${v}</b><span>${l}</span></div>`;
+    const tile = (v, l, g) => `<div class="stat"><b>${typeof v === 'number' ? cu('st:' + c.name + ':' + (g || '') + l, v, 'int') : v}</b><span>${l}</span></div>`;   // число досчитывает, если поменялось
     const badges = c.badges.slice().sort((a, b) => b.got - a.got).map(b => `<div class="badge2 ${b.got ? '' : 'off'}"><div class="ic">${b.icon}</div><b>${esc(b.title)}</b><small>${esc(b.desc)}</small>
       ${b.got ? '' : `<div class="bar"><i style="width:${Math.round(b.have / b.goal * 100)}%"></i></div><small>${b.have} из ${b.goal}</small>`}</div>`).join('');
     return card(`${who}<div style="display:flex;align-items:center;gap:14px">${avaHtml(c.name, 'width:56px;height:56px;font-size:24px')}
         <div class="pname"><b style="font-size:20px">${esc(c.name)}</b>${stBadge(c.status).replace('margin-left:6px', '')}<span style="display:block;margin-top:4px">${c.rank ? '🏅 ' + c.rank.pos + '-е место по заготовкам за 2 недели (из ' + c.rank.of + ')' : 'Сваришь заготовку — попадёшь в рейтинг'}</span></div></div>
-        <h3>За 30 дней</h3><div class="stats">${tile(mo.m, 'заготовок')}${tile(mo.c, 'закрытий')}${tile(mo.pf, 'идеальных')}</div>
+        <h3>За 30 дней</h3><div class="stats">${tile(mo.m, 'заготовок', '30:')}${tile(mo.c, 'закрытий', '30:')}${tile(mo.pf, 'идеальных', '30:')}</div>
         <h3>За всё время</h3><div class="stats">${tile(s.m, 'заготовок')}${tile(s.c, 'закрытий')}${tile(s.pf, 'идеальных')}${tile(s.t, 'задач')}${tile(s.sw, 'замен')}${tile(s.pr, 'проблем найдено')}</div>`) +
       card(`<h2>Достижения</h2><p class="sub">Открыто ${got} из ${c.badges.length}</p><div class="badges">${badges}</div>`);
   },

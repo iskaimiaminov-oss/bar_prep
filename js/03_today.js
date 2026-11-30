@@ -392,10 +392,10 @@ Object.assign(binds, {
       }
       // сразу на экране: заготовки отмечены, бот сохраняет в фоне; не получилось — отметки вернутся, выбор и цифры останутся
       const pids = [...sel];
-      sel.clear(); toast('Молодец! 💪');
+      sel.clear(); toast('Молодец! 💪'); okMark();   // галочка сразу — отметка уже на экране
       try {
         const r = await quick('made', { pids: pids, yields: yields, freezes: freezes }, ['me', 'fridge'], () => { const t = me.today; t.made = t.made || {}; t.yields = t.yields || {}; pids.forEach(pid => { t.made[pid] = me.name; t.yields[pid] = yields[pid]; }); });
-        pids.forEach(pid => { delete yv[pid]; delete fzv[pid]; }); haptic('success'); askLabel(r && r.label);
+        pids.forEach(pid => { delete yv[pid]; delete fzv[pid]; }); askLabel(r && r.label);
       } catch (e) { pids.forEach(pid => sel.add(pid)); render(); }
     };
   },

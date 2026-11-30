@@ -308,7 +308,7 @@ Object.assign(views, {
     const flt = `<div class="flt"><input id="prQ" type="search" placeholder="🔎 Найти заготовку" value="${esc(prQ)}"></div>
       <div class="chips" style="margin-bottom:10px">${[['', 'Все'], ['notk', 'Без техкарты · ' + cnt.notk], ['noshelf', 'Без срока · ' + cnt.noshelf], ['arch', 'Архив · ' + cnt.arch]].map(([k, l]) => `<button class="chip ${prF === k ? 'on' : ''}" data-prf="${k}">${esc(l)}</button>`).join('')}</div>`;
     return lowSw + card(`<h2>Список заготовок</h2><p class="sub">Минимум — ниже этого нужно варить. Норма — до скольки варить (минимум не больше нормы). «Без срока» — нет срока ни в карточке, ни в техкарте. Удалять нельзя — только в архив: в истории и у партий название останется. Чек-лист закрытия — в «Управлении» → «🌙 Закрытие»</p>
-      ${flt}${rows.trim() || '<p class="sub">Ничего не нашлось</p>'}${prF === 'arch' ? '' : '<button class="btn soft" id="add">+ Добавить заготовку</button>'}`) +
+      ${flt}${rows.trim() || emptyMini('Ничего не нашлось')}${prF === 'arch' ? '' : '<button class="btn soft" id="add">+ Добавить заготовку</button>'}`) +
       `<div class="dock"><button class="btn" id="save">Сохранить заготовки</button></div>`;
   },
 });

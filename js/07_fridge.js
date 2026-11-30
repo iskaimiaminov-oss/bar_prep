@@ -20,7 +20,7 @@ Object.assign(views, {
     const work = d.batches.filter(x => x.state === 'w'), frozen = d.batches.filter(x => x.state === 'f');
     let out = card(`<h2>🧊 В работе</h2><p class="sub">${work.length ? 'Сверху — то, что истекает раньше. Срок вышел, а заготовка ещё живая — жми «👌 Ещё живая», проверим завтра. Партии от этой даты нет — «Закончилась»' : 'Партии появятся, когда сотрудники отметят сваренные заготовки'}</p>${work.map(row).join('')}`);
     if (d.frz.length || frozen.length) {
-      out += card(`<h2>❄️ В морозилке</h2><p class="sub">${frozen.length ? 'Срок хранения после разморозки считается с дня разморозки' : 'Пока пусто'}</p>${frozen.map(row).join('')}` +
+      out += card(`<h2>❄️ В морозилке</h2>${frozen.length ? '<p class="sub">Срок хранения после разморозки считается с дня разморозки</p>' : emptyMini('Пока пусто')}${frozen.map(row).join('')}` +
         (ed ? d.frz.map(p => `<button class="btn soft" data-bfreeze="${esc(p.id)}" style="padding:11px">＋ Положить в морозилку: ${esc(p.name)}</button>`).join('') : ''));
     }
     const offs = d.autoOff || [];

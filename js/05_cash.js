@@ -29,7 +29,7 @@ function cashHtml() {
   if (d.env) {
     const e = d.env;
     out.push(card(`<h2>✉️ Конверт</h2>` + (e.known
-      ? `<div style="font-size:30px;font-weight:700;margin:6px 0 0;white-space:nowrap">${esc(money(e.exp))}</div><p class="sub" style="margin:0">сейчас в конверте — по последнему пересчёту и записям</p><p class="sub" style="margin:8px 0 0">Пересчёт ${esc(dmy(e.baseDate))} (${esc(e.baseBy)}): ${esc(money(e.base))} · + внесения ${esc(money(e.ins))} · − расходы ${esc(money(e.exps))}</p>`
+      ? `<div style="font-size:30px;font-weight:700;margin:6px 0 0;white-space:nowrap">${cu('env', e.exp, 'money')}</div><p class="sub" style="margin:0">сейчас в конверте — по последнему пересчёту и записям</p><p class="sub" style="margin:8px 0 0">Пересчёт ${esc(dmy(e.baseDate))} (${esc(e.baseBy)}): ${esc(money(e.base))} · + внесения ${esc(money(e.ins))} · − расходы ${esc(money(e.exps))}</p>`
       : `<p class="sub">Пересчёта ещё не было — первый будет на закрытии смены, с него бот начнёт считать остаток.</p>`) +
       ''));
   }
@@ -42,8 +42,8 @@ function cashHtml() {
     const kx = sum(o => o.kind === 'exp' && o.src === 'kassa'), ex = sum(o => o.kind === 'exp' && o.src === 'env'), inn = sum(o => o.kind === 'in');
     const open = cashFold[day] != null ? cashFold[day] : i === 0;   // сегодня открыт, остальные дни — свёрнуты
     out.push(card(`<button class="fold" data-cfold="${day}" data-open="${open ? 1 : 0}"><h2>${lbl[i]} · ${dmy(day)}</h2>${ops.length ? `<span class="foldar">${open ? '▴' : '▾'}</span>` : ''}</button>` + (ops.length
-      ? `<p class="sub">${[kx ? 'из кассы −' + money(kx) : '', ex ? 'из конверта −' + money(ex) : '', inn ? 'в конверт +' + money(inn) : ''].filter(Boolean).join(' · ') || 'всё отменено'}${open ? '' : ' · ' + ops.length + ' ' + (ops.length % 10 === 1 && ops.length % 100 !== 11 ? 'запись' : [2, 3, 4].indexOf(ops.length % 10) >= 0 && (ops.length % 100 < 12 || ops.length % 100 > 14) ? 'записи' : 'записей')}</p>` + (open ? ops.map(cashOpRow).join('') : '')
-      : `<p class="sub">Записей пока нет</p>`)));
+      ? `<p class="sub">${[kx ? 'из кассы −' + cu('kx' + day, kx, 'money') : '', ex ? 'из конверта −' + cu('ex' + day, ex, 'money') : '', inn ? 'в конверт +' + cu('in' + day, inn, 'money') : ''].filter(Boolean).join(' · ') || 'всё отменено'}${open ? '' : ' · ' + ops.length + ' ' + (ops.length % 10 === 1 && ops.length % 100 !== 11 ? 'запись' : [2, 3, 4].indexOf(ops.length % 10) >= 0 && (ops.length % 100 < 12 || ops.length % 100 > 14) ? 'записи' : 'записей')}</p>` + (open ? ops.map(cashOpRow).join('') : '')
+      : emptyMini('Записей пока нет'))));
   });
   return out.join('');
 }

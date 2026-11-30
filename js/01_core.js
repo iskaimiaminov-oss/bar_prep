@@ -76,10 +76,13 @@ let countReopen = false;   // нажали «Изменить подсчёт» �
 async function call(action, payload) {
   const q = new URLSearchParams({ action, initData: tg.initData });
   if (payload) q.set('payload', JSON.stringify(payload));
-  const r = await fetch(API + '?' + q.toString());
-  const j = await r.json();
-  if (j.error) throw new Error(j.error);
-  return j;
+  const w = waitOn();
+  try {
+    const r = await fetch(API + '?' + q.toString());
+    const j = await r.json();
+    if (j.error) throw new Error(j.error);
+    return j;
+  } finally { waitOff(w); }
 }
 // Действие «сразу на экране»: apply() меняет данные на экране, не дожидаясь бота. Бот в том же ответе присылает свежие данные экрана
 // (back: ['me', 'fridge', 'home']) — второй запрос не нужен. Ошибка — экран возвращается как было, и показываем, что не так
@@ -111,10 +114,13 @@ function applyTheme() {
   try { tg.setHeaderColor('#96A466'); tg.setBackgroundColor(dark ? '#0E1611' : '#FAFBEF'); } catch (e) {}
 }
 async function post(action, payload) {
-  const r = await fetch(API, { method: 'POST', body: JSON.stringify({ action, initData: tg.initData, payload }) });
-  const j = await r.json();
-  if (j.error) throw new Error(j.error);
-  return j;
+  const w = waitOn();
+  try {
+    const r = await fetch(API, { method: 'POST', body: JSON.stringify({ action, initData: tg.initData, payload }) });
+    const j = await r.json();
+    if (j.error) throw new Error(j.error);
+    return j;
+  } finally { waitOff(w); }
 }
 function compress(file) {
   return new Promise((res, rej) => {
@@ -143,7 +149,83 @@ function toast(msg) {
 function haptic(type) { try { tg.HapticFeedback.notificationOccurred(type); } catch (e) {} }
 function confirmBox(text) { return new Promise(res => { try { tg.showConfirm(text, ok => res(ok)); } catch (e) { res(confirm(text)); } }); }
 const card = html => `<div class="card">${html}</div>`;
-const empty = (ic, title, text) => card(`<div class="empty"><div class="icon">${ic}</div><h2>${title}</h2>${text ? `<p class="sub">${text}</p>` : ''}</div>`);
+// пустые состояния (с 30.11): в кружке — бледная птица Рассвета, эмодзи — маленьким значком сбоку
+const empty = (ic, title, text) => card(`<div class="empty"><div class="icon"><i class="bird"></i>${ic ? `<em>${ic}</em>` : ''}</div><h2>${title}</h2>${text ? `<p class="sub">${text}</p>` : ''}</div>`);
+const emptyMini = text => `<div class="emini"><i class="bird"></i><span>${text}</span></div>`;   // «Пока пусто» внутри карточки
+try { document.documentElement.style.setProperty('--bird', `url("${BIRD}")`); } catch (e) {}
+
+// ---- успех (с 30.11): галочка с отскоком посреди экрана + отклик телефона ----
+function okMark() {
+  haptic('success');
+  const old = document.getElementById('okmark'); if (old) old.remove();
+  const el = document.createElement('div'); el.id = 'okmark'; el.className = 'okmark'; el.setAttribute('aria-hidden', 'true');
+  el.innerHTML = '<svg viewBox="0 0 52 52" fill="none" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 27l8 8L38 18.5"/></svg>';
+  document.body.appendChild(el);
+  setTimeout(() => el.remove(), 1300);
+}
+
+// ---- числа плавно досчитывают до нового значения (с 30.11) ----
+// cu('ключ', число, 'money'|'fmt'|'int') — вместо готового текста; только показ, сами расчёты не трогаем.
+// Первый показ — сразу итог; когда число по тому же ключу поменялось — бежит от старого к новому
+const CU_F = { money: x => money(x), fmt: x => fmt(Math.round(x * 100) / 100), int: x => String(Math.round(x)) };
+const cuMem = {}, cuAnim = {};   // cuAnim: досчёт идёт — экран перерисовали (сначала из памяти, потом свежие данные) — продолжаем на новом месте
+const cu = (key, n, f) => { n = Number(n) || 0; const fn = CU_F[f] || CU_F.fmt; return `<span class="cu" data-cu="${esc(key)}" data-n="${n}" data-f="${f || 'fmt'}">${esc(fn(n))}</span>`; };
+const calm = () => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } };
+function countUp(root) {
+  (root || document).querySelectorAll('[data-cu]:not([data-cud])').forEach(el => {
+    el.dataset.cud = '1';
+    const k = el.dataset.cu, to = Number(el.dataset.n), fn = CU_F[el.dataset.f] || CU_F.fmt, end = el.textContent, now0 = performance.now();
+    let a = cuAnim[k];
+    if (a && now0 >= a.t0 + a.dur) a = cuAnim[k] = null;
+    const from = cuMem[k];
+    cuMem[k] = to;
+    if (calm()) return;
+    if (a && a.to !== to) {   // пока бежало — число снова поменялось: от того, что сейчас на экране
+      const p = Math.min(1, (now0 - a.t0) / a.dur), cur = a.from + (a.to - a.from) * (1 - Math.pow(1 - p, 3));
+      a = null; cuAnim[k] = null;
+      if (cur !== to) a = cuAnim[k] = { from: cur, to, t0: now0, dur: 600 };
+    } else if (!a) {
+      if (from == null || from === to) return;
+      a = cuAnim[k] = { from, to, t0: now0, dur: Math.min(900, 450 + Math.abs(to - from) / Math.max(1, Math.abs(to)) * 300) };
+    }
+    if (!a) return;
+    el.classList.add('cu-run');
+    const step = now => {
+      if (!el.isConnected) return;
+      const p = Math.min(1, (now - a.t0) / a.dur), e = 1 - Math.pow(1 - p, 3);
+      el.textContent = p < 1 ? fn(a.from + (a.to - a.from) * e) : end;
+      if (p < 1) requestAnimationFrame(step); else el.classList.remove('cu-run');
+    };
+    el.textContent = fn(a.from + (a.to - a.from) * (1 - Math.pow(1 - Math.min(1, (now0 - a.t0) / a.dur), 3)));
+    requestAnimationFrame(step);
+  });
+}
+(function () {   // ловим новые числа на экране, откуда бы их ни нарисовали (вкладка, окошко, частичная перерисовка)
+  let q = 0;
+  new MutationObserver(() => { if (!q) q = requestAnimationFrame(() => { q = 0; countUp(document); }); }).observe(document.documentElement, { childList: true, subtree: true });
+})();
+
+// ---- кнопка ждёт ответа бота (с 30.11): три прыгающие точки, кнопка неактивна ----
+// Общий механизм: запоминаем кнопку, которую нажали; если после нажатия пошёл запрос к боту (call/post) — пока он идёт,
+// на кнопке точки и второй раз нажать нельзя. Запросы подряд (сохранить → обновить экран) держат точки до конца
+let waitArm = null;
+document.addEventListener('click', e => {
+  const b = e.target && e.target.closest && e.target.closest('button');
+  waitArm = b && !b.closest('#tabbar') && !b.classList.contains('hbtn') ? { b, until: Date.now() + 20000 } : null;
+}, true);
+function waitOn() {
+  const a = waitArm;
+  if (!a || Date.now() > a.until || !a.b.isConnected || a.b.offsetWidth < 56) return null;
+  const b = a.b; b._wn = (b._wn || 0) + 1;
+  if (b._wn === 1) { b._wd = b.disabled; b.disabled = true; b.classList.add('wait'); b.setAttribute('aria-busy', 'true'); }
+  return a;
+}
+function waitOff(a) {
+  if (!a) return;
+  const b = a.b; if (--b._wn > 0) return;
+  b._wn = 0; b.classList.remove('wait'); b.removeAttribute('aria-busy'); b.disabled = !!b._wd;
+  a.until = Math.min(a.until, Date.now() + 300);   // следующий запрос сразу за этим — та же кнопка; потом — уже нет
+}
 
 
 const q = x => { x = Number(x); if (!isFinite(x)) return '—'; return fmt(x >= 20 ? Math.round(x) : x >= 1 ? Math.round(x * 10) / 10 : Math.round(x * 100) / 100); };

@@ -63,6 +63,7 @@
   #tabbar{position:fixed;left:10px;right:10px;bottom:max(12px,var(--sab));z-index:10;display:none;background:var(--bar);border-radius:999px;padding:6px;box-shadow:0 10px 30px rgba(10,51,32,.30);transition:transform .32s cubic-bezier(.3,.9,.4,1),opacity .2s}
   body.hasbar #tabbar{display:block}
   body.kb #tabbar{transform:translateY(calc(100% + 40px));opacity:0;pointer-events:none}   /* клавиатура открыта — панель прячется */
+  body.bardown #tabbar{transform:translateY(calc(100% + max(12px,var(--sab)) + 10px));opacity:0;pointer-events:none}   /* листаешь вниз — уезжает, вверх — возвращается */
   #tabbar .tabs{display:flex;gap:2px;overflow-x:auto;position:relative;border-radius:999px;scrollbar-width:none;overscroll-behavior-x:contain;-webkit-transform:translateZ(0);transform:translateZ(0)}
   #tabbar .tabs::-webkit-scrollbar{display:none}
   #tabbar .tabs.fr{-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 26px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 26px),transparent)}
@@ -128,9 +129,32 @@
   .ldots i{width:8px;height:8px;border-radius:50%;background:var(--olive);animation:ldot 1s ease-in-out infinite}
   .ldots i:nth-child(2){animation-delay:.15s}.ldots i:nth-child(3){animation-delay:.3s}
   @keyframes ldot{0%,80%,100%{transform:translateY(0);opacity:.35}40%{transform:translateY(-7px);opacity:1}}
+  /* кнопка ждёт ответа бота (с 30.11): текст прячется, вместо него три прыгающие точки; нажать второй раз нельзя */
+  button.wait{position:relative;color:transparent!important;-webkit-text-fill-color:transparent;pointer-events:none;--dc:var(--forest)}
+  button.wait:disabled{opacity:1}
+  button.wait>*{visibility:hidden}
+  .btn.wait:not(.soft):not(.ok){--dc:var(--cream)}
+  button.wait::after{content:"";position:absolute;inset:0;pointer-events:none;visibility:visible;
+    background-image:radial-gradient(circle,var(--dc) 3.6px,transparent 4.3px),radial-gradient(circle,var(--dc) 3.6px,transparent 4.3px),radial-gradient(circle,var(--dc) 3.6px,transparent 4.3px);
+    background-size:10px 10px;background-repeat:no-repeat;background-position:calc(50% - 14px) 50%,50% 50%,calc(50% + 14px) 50%;animation:wdots 1s ease-in-out infinite}
+  @keyframes wdots{
+    0%,62%,100%{background-position:calc(50% - 14px) 50%,50% 50%,calc(50% + 14px) 50%}
+    16%{background-position:calc(50% - 14px) calc(50% - 6px),50% 50%,calc(50% + 14px) 50%}
+    31%{background-position:calc(50% - 14px) 50%,50% calc(50% - 6px),calc(50% + 14px) 50%}
+    46%{background-position:calc(50% - 14px) 50%,50% 50%,calc(50% + 14px) calc(50% - 6px)}}
+  /* успех (с 30.11): галочка с отскоком посреди экрана */
+  .okmark{position:fixed;left:50%;top:42%;z-index:70;width:96px;height:96px;margin:-48px 0 0 -48px;border-radius:50%;background:var(--olive);box-shadow:0 14px 40px rgba(10,51,32,.28);display:grid;place-items:center;pointer-events:none;animation:okPop 1.25s ease forwards}
+  .okmark svg{width:58px;height:58px;stroke:#0A3320}
+  .okmark path{stroke-dasharray:40;stroke-dashoffset:40;animation:okDraw .34s .16s cubic-bezier(.4,0,.2,1) forwards}
+  @keyframes okPop{0%{opacity:0;transform:scale(.3)}22%{opacity:1;transform:scale(1.12)}34%{transform:scale(.94)}44%{transform:scale(1.03)}52%,80%{opacity:1;transform:scale(1)}100%{opacity:0;transform:scale(.92)}}
+  @keyframes okDraw{to{stroke-dashoffset:0}}
+  .cu{font-variant-numeric:tabular-nums}
   @media (prefers-reduced-motion:reduce){
-    .tab-ind,#tabbar,.tab svg,main>*{transition:none!important;animation:none!important}
-    .sk,.wifi path,.wifi circle,.ldots i{animation-duration:3s!important}
+    .tab-ind,#tabbar,.tab svg,main>*,.dock{transition:none!important;animation:none!important}
+    .sk,.wifi path,.wifi circle,.ldots i,button.wait::after{animation-duration:3s!important}
+    .okmark{animation:okFade 1.2s linear forwards}
+    .okmark path{animation:none;stroke-dashoffset:0}
+    @keyframes okFade{0%,80%{opacity:1}100%{opacity:0}}
   }
 
   main{padding:16px 12px 120px}
@@ -181,7 +205,12 @@
   .status .big{font-size:28px}
 
   .empty{text-align:center;padding:28px 10px}
-  .empty .icon{width:76px;height:76px;margin:0 auto 12px;border-radius:50%;background:var(--olive-soft);display:grid;place-items:center;font-size:34px}
+  .empty .icon{position:relative;width:84px;height:84px;margin:0 auto 14px;border-radius:50%;background:var(--olive-soft);display:grid;place-items:center;font-size:34px}
+  /* птица Рассвета — маской, цвет из палитры: бледная олива, в тёмной теме тоже */
+  .bird{display:block;width:40px;height:55px;background:var(--olive);opacity:.55;-webkit-mask:var(--bird) center/contain no-repeat;mask:var(--bird) center/contain no-repeat}
+  .empty .icon em{position:absolute;right:-4px;bottom:-2px;width:34px;height:34px;border-radius:50%;background:var(--card);box-shadow:0 0 0 3px var(--card);display:grid;place-items:center;font-size:19px;font-style:normal;line-height:1}
+  .emini{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:14px;padding:6px 0 2px}
+  .emini .bird{width:20px;height:28px;opacity:.45;flex:0 0 auto}
   .empty h2{margin:0 0 6px}
 
   /* ---------- кнопки ---------- */
@@ -193,7 +222,8 @@
   .btn.ok{background:var(--olive);color:var(--forest)}
   .dock{position:fixed;left:0;right:0;bottom:0;padding:12px 12px calc(12px + env(safe-area-inset-bottom));background:linear-gradient(transparent,var(--paper) 30%);z-index:6}
   .dock .btn{margin:0;box-shadow:0 8px 24px rgba(10,51,32,.25)}
-  body.hasbar:not(.kb) .dock{bottom:calc(var(--navh) - 12px);padding-bottom:12px;background:none}   /* кнопка экрана — над панелью вкладок */
+  body.hasbar:not(.kb):not(.bardown) .dock{bottom:calc(var(--navh) - 12px);padding-bottom:12px;background:none}   /* кнопка экрана — над панелью вкладок */
+  body.hasbar .dock{transition:bottom .32s cubic-bezier(.3,.9,.4,1),padding-bottom .32s cubic-bezier(.3,.9,.4,1)}   /* панель спряталась при прокрутке — кнопка опускается к низу */
 
   .check{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--line);cursor:pointer}
   .check:last-child{border-bottom:0}
