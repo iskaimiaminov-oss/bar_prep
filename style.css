@@ -268,6 +268,14 @@
   .batch{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
   .batch:last-child{border-bottom:0}
   .batch .acts{display:flex;gap:6px;flex:0 0 auto}
+  .batch.bw{flex-wrap:wrap;row-gap:8px}
+  .batch.bw>.pname{flex:1 1 0}
+  .batch>.acts{flex:1 0 100%;min-width:0;overflow-x:auto;scrollbar-width:none;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch}   /* холодильник (с 01.12): кнопки строкой на всю ширину, не влезли — листаются вбок */
+  .batch>.acts::-webkit-scrollbar{display:none}
+  .batch>.acts.fr{-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent)}
+  .batch>.acts.fl{-webkit-mask-image:linear-gradient(90deg,transparent,#000 28px);mask-image:linear-gradient(90deg,transparent,#000 28px)}
+  .batch>.acts.fl.fr{-webkit-mask-image:linear-gradient(90deg,transparent,#000 28px,#000 calc(100% - 28px),transparent);mask-image:linear-gradient(90deg,transparent,#000 28px,#000 calc(100% - 28px),transparent)}
+  .batch>.acts .tkbtn{white-space:nowrap}
   .days.frz{background:#DCE6F0;color:#3B5872}
   html[data-theme="dark"] .days.frz{background:#1E2B38;color:#A9C4DE}
   .frzline{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:6px}

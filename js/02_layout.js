@@ -16,7 +16,7 @@ const TAB_PIN = ['sht', '🎄 Штоллен'];
 function tabPinned() { return !!me && !(me.orderer && !me.isAdmin); }   // выключили в «Управление» → «Вкладки» — остаётся первой, но с замком
 function tabsList() { return (tabPinned() ? [TAB_PIN] : []).concat(sortTabs(tabsBase())); }   // все вкладки панели, и с замком тоже
 function tabsOpen() { return tabsList().filter(x => !tabLock(x[0])); }   // куда можно зайти
-// замок (с 01.12): '' — открыта, 'acc' — закрыли человеку в «Управление» → «Персонал», 'off' — выключена у всех в «Управление» → «Вкладки».
+// замок (с 01.12): '' — открыта, 'acc' — закрыли человеку в «Управление» → «Персонал», 'off' — выключена у всех в «Управление» → «Вкладки» (на админов и управляющих не действует — me.toFree, бот шлёт им пустой tabsOff).
 // Какие вкладки показывать с замком, решает бот (me.lock, acLocked в 19b_access.gs): только те, что человеку положены, а не совсем чужие
 function tabLock(k) {
   if (!me || (me.orderer && !me.isAdmin)) return '';
