@@ -264,6 +264,10 @@
   details.card[open]>summary::after{transform:rotate(90deg)}
   details.card[open]>summary{margin-bottom:4px}
   .dock.hide{display:none}
+  .madewrap{margin-top:14px}
+  .madewrap .btn{margin:0}
+  .madewrap .btn:disabled{opacity:1;background:var(--cream);color:var(--muted)}   /* пока ничего не выбрано — спокойная плотная кнопка, без прозрачности */
+  .madewrap.hide{display:none}
   /* холодильник */
   .batch{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
   .batch:last-child{border-bottom:0}
@@ -366,6 +370,10 @@
   .form input:focus,.form textarea:focus{border-color:var(--olive);background:var(--focus)}
   .form label{display:block;margin-top:12px;font-size:13px;color:var(--muted);font-weight:500}
   .two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .two>*,.grid3>*{min-width:0}   /* колонки сетки могут сжиматься: иначе родное поле даты на iPhone распирает её за край карточки */
+  input[type=date],input[type=time]{min-width:0;max-width:100%;-webkit-appearance:none;appearance:none}
+  .form input[type=date],.form input[type=time]{display:block;min-height:42px}   /* без родного вида пустое поле на iOS сплющивается — держим высоту как у обычных полей */
+  input::-webkit-date-and-time-value{text-align:left}
   .task{display:flex;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
   .task:last-child{border-bottom:0}
   .task .box{margin-top:2px;cursor:pointer}

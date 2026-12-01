@@ -254,6 +254,8 @@ function bindShift() {
 }
 
 
+// «✅ Отметить сваренное» — обычная кнопка внутри карточки (не висит поверх экрана)
+const madeBtn = hidden => `<div class="madewrap ${hidden ? 'hide' : ''}" id="madeDock"><button class="btn ok" id="made" ${sel.size ? '' : 'disabled'}>${sel.size ? '✅ Отметить сваренное (' + sel.size + ')' : 'Выбери, что сварил(а)'}</button></div>`;
 Object.assign(views, {
   async today() {
     const t = me.today, made = t.made || {}, ylds = t.yields || {};
@@ -280,7 +282,7 @@ Object.assign(views, {
             <span>📋 По плану: <b>+${fmt(i.need)} ${esc(i.unit)}</b></span>
             <label class="yld"><em>Сколько получилось</em><span class="field"><input data-y="${esc(i.pid)}" inputmode="decimal" enterkeyhint="done" placeholder="факт" value="${esc(yv[i.pid] != null ? yv[i.pid] : '')}"><small>${esc(i.unit)}</small></span></label>${fzField(i.pid, i.unit)}</div>${hasTk(i.pid) ? `<button class="tkbtn" data-tk="${esc(i.pid)}" data-amt="${i.need}">📖 Рецепт</button>` : `<div class="pill">+${fmt(i.need)} ${esc(i.unit)}</div>`}</div>`).join('');
       const allDone = t.items.every(i => made[i.pid]);
-      out += card(`<h2>Сварить сегодня</h2><p class="sub">${allDone ? 'Всё готово — спасибо! 🎉' : ro ? 'Что нужно сварить по последнему подсчёту' : 'Отметь, что сварил(а)'}</p>${rows}`);
+      out += card(`<h2>Сварить сегодня</h2><p class="sub">${allDone ? 'Всё готово — спасибо! 🎉' : ro ? 'Что нужно сварить по последнему подсчёту' : 'Отметь, что сварил(а)'}</p>${rows}${!ro && !allDone ? madeBtn(false) : ''}`);
     } else if (t.done && t.done.none) {
       out += empty('🌿', 'Сегодня варить не нужно', 'Всех заготовок хватает.');
     } else {
@@ -291,6 +293,8 @@ Object.assign(views, {
     const inList = {}; t.items.forEach(i => inList[i.pid] = 1);
     const extras = me.preps.filter(p => !inList[p.id] && !p.arch).map(p => ({ pid: p.id, name: p.name, unit: p.unit || '' }));
     const lastV = (me.last && me.last.values) || {};
+    // кнопка «Отметить сваренное»: пока список не сварен — в карточке «Сварить сегодня», потом — в «Сварил что-то ещё?» (видна, когда что-то выбрали)
+    const pending = t.items.some(i => !made[i.pid]), canMore = extras.some(x => !made[x.pid]);
     if (extras.length) {
       const open = extraOpen != null ? extraOpen : (!t.items.length || extras.some(x => sel.has(x.pid) || made[x.pid]));
       const madeCnt = extras.filter(x => made[x.pid]).length;
@@ -298,13 +302,9 @@ Object.assign(views, {
         : `<div class="check ${sel.has(x.pid) ? 'on' : ''}" data-pid="${esc(x.pid)}"><div class="box">✓</div><div class="pname"><b>${esc(x.name)}</b><span>${stockTxt(lastV[x.pid], x.unit)} · по плану не нужно</span>
             <label class="yld"><em>Итоговый выход</em><span class="field"><input data-y="${esc(x.pid)}" inputmode="decimal" enterkeyhint="done" placeholder="факт" value="${esc(yv[x.pid] != null ? yv[x.pid] : '')}"><small>${esc(x.unit)}</small></span></label>${fzField(x.pid, x.unit)}</div>${hasTk(x.pid) ? `<button class="tkbtn" data-tk="${esc(x.pid)}" data-amt="">📖 Рецепт</button>` : ''}</div>`).join('');
       out += `<details class="card" id="extraBox" ${open ? 'open' : ''}><summary><div class="pname"><h2>${t.items.length ? 'Сварил что-то ещё?' : 'Сварил заготовку?'}</h2>
-        <p class="sub">${madeCnt ? 'Отмечено сверх списка: ' + madeCnt : 'Отметь, если сварил(а) то, чего не было в списке'}</p></div></summary>${rowsX}</details>`;
+        <p class="sub">${madeCnt ? 'Отмечено сверх списка: ' + madeCnt : 'Отметь, если сварил(а) то, чего не было в списке'}</p></div></summary>${rowsX}${pending || !canMore ? '' : madeBtn(!sel.size)}</details>`;
     }
     if (me.preps.length) out += `<button class="btn soft" id="lateBtn" style="margin-top:2px">📅 Забыл отметить варку? Внести за прошлый день</button>`;
-    const pending = t.items.some(i => !made[i.pid]), canMore = extras.some(x => !made[x.pid]);
-    if (!pending && !canMore) return out;
-    // если список сварен, кнопка появляется только когда что-то выбрали в «Сварил что-то ещё»
-    out += `<div class="dock ${pending || sel.size ? '' : 'hide'}" id="madeDock"><button class="btn ok" id="made" ${sel.size ? '' : 'disabled'}>${sel.size ? '✅ Отметить сваренное (' + sel.size + ')' : 'Выбери, что сварил(а)'}</button></div>`;
     return out;
   },
 
