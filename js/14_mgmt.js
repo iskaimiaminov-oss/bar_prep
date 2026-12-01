@@ -325,9 +325,9 @@ function flBind() {
 
 // ---- «⚠️ Внимание» (с 26.11): всё, что требует решения управляющего, в одном месте. Бот: attnList в 20_audit.gs (права проверяет бот) ----
 let atD = null;
-const AT_IC = { iss: '📦', batch: '🧊', auto: '🗑', stock: '⚖️', yield: '📉', label: '🏷' };
-const AT_LBL = { iss: 'Выдача расходится', batch: 'Партия требует проверки', auto: 'Бот списал — ждёт ответа', stock: 'Расходятся остатки', yield: 'Факт ниже плана', label: 'Наклейка не подтверждена' };
-const AT_GO = { today: ['today', 'Открыть «Сегодня»'], fridge: ['fridge', 'Открыть «Холодильник»'], flow: ['flow', 'Открыть «Расход»'] };
+const AT_IC = { vac: '🏖', iss: '📦', batch: '🧊', auto: '🗑', stock: '⚖️', yield: '📉', label: '🏷' };
+const AT_LBL = { vac: 'Отпуск ждёт решения', iss: 'Выдача расходится', batch: 'Партия требует проверки', auto: 'Бот списал — ждёт ответа', stock: 'Расходятся остатки', yield: 'Факт ниже плана', label: 'Наклейка не подтверждена' };
+const AT_GO = { today: ['today', 'Открыть «Сегодня»'], fridge: ['fridge', 'Открыть «Холодильник»'], flow: ['flow', 'Открыть «Расход»'], grafik: ['grafik', 'Открыть «График»'] };
 function atView() {
   const it = (atD && atD.items) || [];
   let h = `<h2>⚠️ Требует внимания</h2><p class="sub">Отклонения за последние дни: выдача точкам, просрочка, остатки, выход ниже плана, наклейки. Нажми «Перейти» — откроется нужное место</p>`;
@@ -341,7 +341,7 @@ function atView() {
 function atBind() {
   document.querySelectorAll('[data-atgo]').forEach(b => b.onclick = () => {
     const x = atD.items[+b.dataset.atgo], g = AT_GO[x.link]; if (!g) return;
-    if (g[0] === 'flow') { mgSub = 'flow'; flD = null; } else { tab = g[0]; if (g[0] === 'fridge') fridgeData = null; if (g[0] === 'today') { homeData = null; homeP = null; } }
+    if (g[0] === 'flow') { mgSub = 'flow'; flD = null; } else { tab = g[0]; if (g[0] === 'fridge') fridgeData = null; if (g[0] === 'grafik') grD = null; if (g[0] === 'today') { homeData = null; homeP = null; } }
     render.toTop = true; render().then(() => window.scrollTo(0, 0));
   });
 }
