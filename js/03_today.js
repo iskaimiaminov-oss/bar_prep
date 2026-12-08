@@ -263,12 +263,12 @@ Object.assign(views, {
     const stockTxt = (v, unit, low) => !me.last || v == null || v === '' ? '<b>Остаток неизвестен</b>' : `остаток по учёту ${fmt(v)} ${esc(unit)}${low ? ' — почти пусто' : ''} <i>(подсчёт ${esc(me.last.by || '')}, ${esc(fmtTs(me.last.ts))})</i>`;
     const ro = false;   // админы-наблюдатели отмечают заготовки, как все
     const thawed = t.thawed || {};
-    const yEdit = t.yEdit || {};
+    const yEdit = t.yEdit || {}, md = t.md || {};
     // сваренное: можно исправить выход, если ошиблись при отметке (кроме разморозки)
     // справка после записи: по плану · получилось · разница. Только показ — статус и план не меняет
     const pl = t.pl || {}, diffTxt = i => { const p = pl[i.pid], y = ylds[i.pid]; if (thawed[i.pid] || !(p > 0) || y == null) return ''; const d = Math.round((y - p) * 100) / 100;
       return `<span class="ydiff">По плану ${fmt(p)} ${esc(i.unit)} · получилось ${fmt(y)} ${esc(i.unit)} · ${d === 0 ? 'как в плане' : 'на ' + fmt(Math.abs(d)) + ' ' + esc(i.unit) + (d < 0 ? ' меньше' : ' больше') + ' плана'}</span>`; };
-    const madeRow = i => `<div class="check made"><div class="box">✓</div><div class="pname"><b>${esc(i.name)}</b><span>${thawed[i.pid] ? '❄️ разморозил(а)' : 'сварил(а)'} ${esc(made[i.pid])}${ylds[i.pid] != null ? ' · ' + (thawed[i.pid] ? '' : 'выход ') + fmt(ylds[i.pid]) + ' ' + esc(i.unit) : ''}${yEdit[i.pid] ? ' · исправил(а) ' + esc(yEdit[i.pid]) : ''}</span>${diffTxt(i)}</div>${!ro && !thawed[i.pid] && ylds[i.pid] != null ? `<button class="tkbtn" data-yedit="${esc(i.pid)}">✏️ Выход</button>` : ''}${!ro ? `<button class="tkbtn" data-undo="${esc(i.pid)}" style="margin-left:6px" aria-label="Удалить отметку">🗑</button>` : ''}</div>`;
+    const madeRow = i => `<div class="check made"><div class="box">✓</div><div class="pname"><b>${esc(i.name)}</b><span>${thawed[i.pid] ? '❄️ разморозил(а)' : 'сварил(а)'} ${esc(made[i.pid])}${ylds[i.pid] != null ? ' · ' + (thawed[i.pid] ? '' : 'выход ') + fmt(ylds[i.pid]) + ' ' + esc(i.unit) : ''}${md[i.pid] ? ' · варка ' + esc(md[i.pid].slice(8, 10) + '.' + md[i.pid].slice(5, 7)) : ''}${yEdit[i.pid] ? ' · исправил(а) ' + esc(yEdit[i.pid]) : ''}</span>${diffTxt(i)}</div>${!ro && !thawed[i.pid] && ylds[i.pid] != null ? `<button class="tkbtn" data-yedit="${esc(i.pid)}">✏️ Выход</button>` : ''}${!ro ? `<button class="tkbtn" data-undo="${esc(i.pid)}" style="margin-left:6px" aria-label="Удалить отметку">🗑</button>` : ''}</div>`;
     if (t.items.length) {
       const rows = ro ? t.items.map(i => made[i.pid] ? madeRow(i) : needRow(i)).join('') : t.items.map(i => made[i.pid]
         ? madeRow(i)
@@ -349,7 +349,7 @@ Object.assign(binds, {
 });
 
 // Внести сваренное: заготовка → сколько получилось + дата варки (как на наклейке) → «Сохранить».
-// Сегодня — обычная отметка (made), прошлый день — задним числом (madeLate). Дату вписали сами — партия сразу считается промаркированной
+// Сегодня и вчера — отметка в списке дня (made), раньше — задним числом (madeLate). Дату вписали сами — партия сразу считается промаркированной
 function askMade(pid) {
   const p = me.preps.find(x => x.id === pid); if (!p) return;
   const it = (me.today.items || []).find(i => i.pid === pid), unit = p.unit || '';
@@ -390,12 +390,12 @@ function askMade(pid) {
     if (!(await fixBig([q, f]))) return;
     if (isNaN(f.v) || f.v < 0 || f.v > q.v) { haptic('error'); toast('В морозилку — не больше, чем сварено'); return; }
     const b = $('#mOk'); b.disabled = true; b.textContent = 'Сохраняю…';
-    if (day === today) {
-      // сегодня — сразу на экране, бот сохраняет в фоне; не получилось — отметка вернётся, цифры останутся
+    if (day >= dAdd(today, -1)) {   // сегодня и вчера — отмечается в списке дня, чтобы не внесли второй раз
+      // сразу на экране, бот сохраняет в фоне; не получилось — отметка вернётся, цифры останутся
       closeSheet(); okMark();
       try {
-        const r = await quick('made', { pids: [pid], yields: { [pid]: q.v }, freezes: f.v > 0 ? { [pid]: f.v } : {} }, ['me', 'fridge'], () => { const t = me.today; t.made = t.made || {}; t.yields = t.yields || {}; t.made[pid] = me.name; t.yields[pid] = q.v; });
-        delete yv[pid]; delete fzv[pid]; haptic('success'); toast('Сохранено ✅' + expTxt(r && r.label));
+        const r = await quick('made', { pids: [pid], yields: { [pid]: q.v }, freezes: f.v > 0 ? { [pid]: f.v } : {}, days: { [pid]: day } }, ['me', 'fridge'], () => { const t = me.today; t.made = t.made || {}; t.yields = t.yields || {}; t.made[pid] = me.name; t.yields[pid] = q.v; if (day < today) { t.md = t.md || {}; t.md[pid] = day; } });
+        delete yv[pid]; delete fzv[pid]; haptic('success'); toast(r && r.expired ? 'Записано — срок уже вышел, в холодильник не кладу' : 'Сохранено ✅' + expTxt(r && r.label));
         await marked(r && r.label);
       } catch (e) {}
       return;
