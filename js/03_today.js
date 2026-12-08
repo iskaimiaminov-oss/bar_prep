@@ -356,11 +356,6 @@ function askMade(pid) {
   const today = (me.today && me.today.date) || new Date(Date.now() + 5 * 36e5).toISOString().slice(0, 10);
   const dAdd = (d, k) => new Date(new Date(d + 'T12:00:00Z').getTime() + k * 864e5).toISOString().slice(0, 10);
   const dm = d => d.slice(8, 10) + '.' + d.slice(5, 7);
-  // дата с наклейки: «8.12», «08.12.26», «8/12» — год можно не писать (будущая дата → прошлый год)
-  const parseDay = v => { const m = String(v || '').trim().match(/^(\d{1,2})[.,\/\s-](\d{1,2})(?:[.,\/\s-](\d{2}|\d{4}))?$/); if (!m) return '';
-    const dd = m[1].padStart(2, '0'), mm = m[2].padStart(2, '0'); let y = m[3] ? (m[3].length === 2 ? '20' + m[3] : m[3]) : today.slice(0, 4);
-    let d = y + '-' + mm + '-' + dd; if (!m[3] && d > today) d = (Number(y) - 1) + '-' + mm + '-' + dd;
-    const t = new Date(d + 'T12:00:00Z'); return isNaN(t) || t.toISOString().slice(0, 10) !== d ? '' : d; };
   let day = '';
   closeSheet();
   const wrap = document.createElement('div'); wrap.className = 'sheet-bg'; wrap.id = 'sheet';
@@ -368,7 +363,7 @@ function askMade(pid) {
     <p class="sub" style="margin-top:4px">Впиши, сколько получилось, и дату варки — ту же, что на наклейке. Срок годности бот посчитает сам</p>
     <div class="amount"><span>Сколько получилось</span><input id="mq" inputmode="decimal" placeholder="${it && it.need > 0 ? esc(fmt(it.need)) : '0'}" value="${esc(yv[pid] != null ? yv[pid] : '')}"><b>${esc(unit)}</b></div>
     ${p.frz ? `<div class="amount"><span>❄️ Из них в морозилку</span><input id="mf" inputmode="decimal" placeholder="0" value="${esc(fzv[pid] != null ? fzv[pid] : '')}"><b>${esc(unit)}</b></div>` : ''}
-    <div class="amount"><span>Дата варки</span><input id="mdi" inputmode="decimal" placeholder="дд.мм" autocomplete="off"><b></b></div>
+    <div class="amount"><span>Дата варки</span><input id="mdi" type="date" max="${today}" min="${dAdd(today, -365)}"></div>
     <p class="sub" id="mwarn" style="display:none;margin-top:8px;color:var(--warm)"></p>
     <button class="btn" id="mOk">💾 Сохранить</button><button class="btn soft" id="mNo">Отмена</button></div>`;
   document.body.appendChild(wrap);
@@ -380,15 +375,15 @@ function askMade(pid) {
   const warn = () => { const sd = Number(p.shelf) > 0 ? Number(p.shelf) : 0, w = $('#mwarn'), gone = !!day && day < today && sd && dAdd(day, sd) <= today;
     w.style.display = gone ? '' : 'none';
     if (gone) w.textContent = '⚠️ Срок годности (' + sd + ' дн.) уже вышел — варку запишу в журнал и отчёты, но в холодильник не положу'; };
-  $('#mdi').oninput = () => { day = parseDay($('#mdi').value); $('#mdi').parentNode.classList.remove('bad'); warn(); };
+  $('#mdi').oninput = $('#mdi').onchange = () => { day = $('#mdi').value; $('#mdi').parentNode.classList.remove('bad'); warn(); };
   $('#mNo').onclick = () => closeSheet();
   wrap.onclick = e => { if (e.target === wrap) closeSheet(); };
   // дату вписали сами — наклейку считаем сделанной, напоминание «промаркируй» не нужно
   const marked = async label => { if (!label || !label.length) return; try { await call('batchMark', { ids: label.map(x => x.id) }); fridgeData = null; } catch (e) {} };
   const expTxt = label => { const x = (label || []).find(y => y.exp); return x ? ' · годна до ' + new Date(x.exp).toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit' }) : ''; };
   $('#mOk').onclick = async () => {
-    day = parseDay($('#mdi').value);
-    if (!day || day > today || day < dAdd(today, -365)) { haptic('error'); toast(!$('#mdi').value.trim() ? 'Впиши дату варки с наклейки' : 'Дата не та — впиши как на наклейке, например ' + dm(today)); $('#mdi').focus(); return; }
+    day = $('#mdi').value;
+    if (!day || day > today || day < dAdd(today, -365)) { haptic('error'); toast(!day ? 'Выбери дату варки' : day > today ? 'Дата не может быть из будущего' : 'Дата — не дальше чем год назад'); return; }
     const q = { v: toNum($('#mq').value), unit, inp: $('#mq') };
     if (q.v === '' || !(q.v > 0)) { haptic('error'); toast('Впиши, сколько получилось'); $('#mq').focus(); return; }
     const fv = p.frz ? toNum($('#mf').value) : '', f = { v: fv === '' ? 0 : fv, unit, inp: fv === '' ? null : $('#mf') };
