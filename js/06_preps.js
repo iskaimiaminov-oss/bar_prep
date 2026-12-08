@@ -190,9 +190,10 @@ function askQty(title, sub, def, unit, okText) {
     wrap.querySelector('#askOk').onclick = async () => { const v = toNum(inp.value); if (v === '' || !(v > 0)) { toast('Впиши количество'); inp.focus(); return; } const it = { v, unit, inp }; if (!(await fixBig([it]))) return; done(it.v); };
   });
 }
-// Забыли отметить варку: заготовка, день (до 3 дней назад), выход. Партия получит дату варки, срок — от неё
+// Забыли отметить варку: заготовка, любой прошлый день (до года назад), выход. Партия получит дату варки, срок — от неё
 function askLate() {
-  const n = me.lateDays || 3, today = (me.today && me.today.date) || new Date(Date.now() + 5 * 36e5).toISOString().slice(0, 10);
+  const n = 2, today = (me.today && me.today.date) || new Date(Date.now() + 5 * 36e5).toISOString().slice(0, 10);
+  const dAdd = (d, k) => new Date(new Date(d + 'T12:00:00Z').getTime() + k * 864e5).toISOString().slice(0, 10);
   const days = []; for (let i = 1; i <= n; i++) days.push(new Date(new Date(today + 'T12:00:00Z').getTime() - i * 864e5).toISOString().slice(0, 10));
   const WD = ['вс', 'пн', 'вт', 'ср', 'чт', 'пт', 'сб'];
   const lbl = (d, i) => (i === 0 ? 'Вчера' : i === 1 ? 'Позавчера' : WD[new Date(d + 'T12:00:00Z').getUTCDay()]) + ', ' + d.slice(8, 10) + '.' + d.slice(5, 7);
@@ -200,27 +201,35 @@ function askLate() {
   closeSheet();
   const wrap = document.createElement('div'); wrap.className = 'sheet-bg'; wrap.id = 'sheet';
   wrap.innerHTML = `<div class="sheet"><div class="grab"></div><h2>📅 Варка задним числом</h2>
-    <p class="sub" style="margin-top:4px">Забыл(а) отметить, что сварил(а)? Выбери заготовку, день и сколько вышло. Срок годности посчитается от этого дня. Можно до ${n} дней назад</p>
+    <p class="sub" style="margin-top:4px">Забыл(а) отметить, что сварил(а)? Выбери заготовку, день и сколько вышло. Срок годности посчитается от этого дня. Можно за любой прошлый день</p>
     <label class="sub" style="display:block;margin-top:10px">Что сварил(а)<select id="lp" style="margin-top:6px"><option value="">— выбери заготовку —</option>${me.preps.map(p => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('')}</select></label>
-    <p class="sub" style="margin:12px 0 0">Когда сварил(а)</p><div class="seg" id="ld">${days.map((d, i) => `<button data-d="${d}" class="${i === 0 ? 'on st0' : ''}">${esc(lbl(d, i))}</button>`).join('')}</div>
+    <p class="sub" style="margin:12px 0 0">Когда сварил(а)</p><div class="seg" id="ld">${days.map((d, i) => `<button data-d="${d}" class="${i === 0 ? 'on st0' : ''}">${esc(lbl(d, i))}</button>`).join('')}<button data-d="pick">Другой день</button></div>
+    <label class="sub" id="ldw" style="display:none;margin-top:8px">Дата варки<input type="date" id="ldi" max="${dAdd(today, -1)}" min="${dAdd(today, -365)}" value="${dAdd(today, -3)}" style="margin-top:6px;max-width:100%;box-sizing:border-box"></label>
+    <p class="sub" id="lwarn" style="display:none;margin-top:8px;color:var(--warm)"></p>
     <div class="amount"><span>Итоговый выход</span><input id="lq" inputmode="decimal" placeholder="0"><b id="lu"></b></div>
     <div class="amount" id="lfw" style="display:none"><span>❄️ Из них в морозилку</span><input id="lf" inputmode="decimal" placeholder="0"><b id="lu2"></b></div>
     <button class="btn" id="lOk">✅ Внести</button><button class="btn soft" id="lNo">Отмена</button></div>`;
   document.body.appendChild(wrap);
   const $ = q => wrap.querySelector(q), prep = () => me.preps.find(p => p.id === $('#lp').value);
-  $('#lp').onchange = () => { const p = prep(); $('#lu').textContent = $('#lu2').textContent = p ? p.unit || '' : ''; $('#lfw').style.display = p && p.frz ? '' : 'none'; if (p) setTimeout(() => $('#lq').focus(), 60); };
-  wrap.querySelectorAll('[data-d]').forEach(b => b.onclick = () => { day = b.dataset.d; wrap.querySelectorAll('[data-d]').forEach(x => x.className = x === b ? 'on st0' : ''); });
+  // срок уже вышел (если срок задан у заготовки) — предупреждаем: в журнал внесём, в холодильник не положим
+  const warn = () => { const p = prep(), sd = p && Number(p.shelf) > 0 ? Number(p.shelf) : 0, w = $('#lwarn');
+    const gone = sd && dAdd(day, sd) <= today; w.style.display = gone ? '' : 'none';
+    if (gone) w.textContent = '⚠️ Срок годности (' + sd + ' дн.) уже вышел — варку запишу в журнал и отчёты, но в холодильник не положу'; };
+  $('#ldi').onchange = () => { if ($('#ldi').value && $('#ldi').value < today) day = $('#ldi').value; warn(); };
+  $('#lp').onchange = () => { warn(); const p = prep(); $('#lu').textContent = $('#lu2').textContent = p ? p.unit || '' : ''; $('#lfw').style.display = p && p.frz ? '' : 'none'; if (p) setTimeout(() => $('#lq').focus(), 60); };
+  wrap.querySelectorAll('[data-d]').forEach(b => b.onclick = () => { const pk = b.dataset.d === 'pick'; $('#ldw').style.display = pk ? '' : 'none'; day = pk ? ($('#ldi').value || dAdd(today, -3)) : b.dataset.d; wrap.querySelectorAll('[data-d]').forEach(x => x.className = x === b ? 'on st0' : ''); warn(); });
   $('#lNo').onclick = () => closeSheet();
   wrap.onclick = e => { if (e.target === wrap) closeSheet(); };
   $('#lOk').onclick = async () => {
     const p = prep(); if (!p) { toast('Выбери заготовку'); return; }
+    if (!day || day >= today) { toast('Выбери прошлый день'); return; }
     const it = { v: toNum($('#lq').value), unit: p.unit, inp: $('#lq') };
     if (it.v === '' || !(it.v > 0)) { toast('Впиши итоговый выход'); $('#lq').focus(); return; }
     const fv = p.frz ? toNum($('#lf').value) : '', ft = { v: fv === '' ? 0 : fv, unit: p.unit, inp: fv === '' ? null : $('#lf') };
     if (!(await fixBig([it, ft]))) return;
     if (isNaN(ft.v) || ft.v < 0 || ft.v > it.v) { toast('В морозилку — не больше, чем сварено'); return; }
     const b = $('#lOk'); b.disabled = true; b.textContent = 'Вношу…';
-    try { const r = await call('madeLate', { pid: p.id, day, q: it.v, f: ft.v, _back: ['me', 'fridge'] }); closeSheet(); fridgeData = r._fridge || null; haptic('success'); toast('Внесено за ' + day.slice(8, 10) + '.' + day.slice(5, 7) + ' ✅'); me = r._me || await call('me'); render(); askLabel(r && r.label); }
+    try { const r = await call('madeLate', { pid: p.id, day, q: it.v, f: ft.v, _back: ['me', 'fridge'] }); closeSheet(); fridgeData = r._fridge || null; haptic('success'); toast(r && r.expired ? 'Внесено за ' + day.slice(8, 10) + '.' + day.slice(5, 7) + ' — срок уже вышел, в холодильник не кладу' : 'Внесено за ' + day.slice(8, 10) + '.' + day.slice(5, 7) + ' ✅'); me = r._me || await call('me'); render(); askLabel(r && r.label); }
     catch (e) { toast(e.message); b.disabled = false; b.textContent = '✅ Внести'; }
   };
 }
