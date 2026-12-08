@@ -254,8 +254,6 @@ function bindShift() {
 }
 
 
-// «✅ Отметить сваренное» — обычная кнопка внутри карточки (не висит поверх экрана)
-const madeBtn = hidden => `<div class="madewrap ${hidden ? 'hide' : ''}" id="madeDock"><button class="btn ok" id="made" ${sel.size ? '' : 'disabled'}>${sel.size ? '✅ Отметить сваренное (' + sel.size + ')' : 'Выбери, что сварил(а)'}</button></div>`;
 Object.assign(views, {
   async today() {
     const t = me.today, made = t.made || {}, ylds = t.yields || {};
@@ -271,18 +269,14 @@ Object.assign(views, {
     const pl = t.pl || {}, diffTxt = i => { const p = pl[i.pid], y = ylds[i.pid]; if (thawed[i.pid] || !(p > 0) || y == null) return ''; const d = Math.round((y - p) * 100) / 100;
       return `<span class="ydiff">По плану ${fmt(p)} ${esc(i.unit)} · получилось ${fmt(y)} ${esc(i.unit)} · ${d === 0 ? 'как в плане' : 'на ' + fmt(Math.abs(d)) + ' ' + esc(i.unit) + (d < 0 ? ' меньше' : ' больше') + ' плана'}</span>`; };
     const madeRow = i => `<div class="check made"><div class="box">✓</div><div class="pname"><b>${esc(i.name)}</b><span>${thawed[i.pid] ? '❄️ разморозил(а)' : 'сварил(а)'} ${esc(made[i.pid])}${ylds[i.pid] != null ? ' · ' + (thawed[i.pid] ? '' : 'выход ') + fmt(ylds[i.pid]) + ' ' + esc(i.unit) : ''}${yEdit[i.pid] ? ' · исправил(а) ' + esc(yEdit[i.pid]) : ''}</span>${diffTxt(i)}</div>${!ro && !thawed[i.pid] && ylds[i.pid] != null ? `<button class="tkbtn" data-yedit="${esc(i.pid)}">✏️ Выход</button>` : ''}${!ro ? `<button class="tkbtn" data-undo="${esc(i.pid)}" style="margin-left:6px" aria-label="Удалить отметку">🗑</button>` : ''}</div>`;
-    // заготовки, которые замораживают: при отметке — сколько из сваренного ушло в морозилку
-    const isFrz = pid => { const p = me.preps.find(x => x.id === pid); return p && p.frz; };
-    const fzField = (pid, unit) => isFrz(pid) ? `<label class="yld"><em>❄️ Из них в морозилку</em><span class="field"><input data-fz="${esc(pid)}" inputmode="decimal" placeholder="0" value="${esc(fzv[pid] != null ? fzv[pid] : '')}"><small>${esc(unit)}</small></span></label>` : '';
     if (t.items.length) {
-      // у выбранной заготовки — поле «Итоговый выход» (сразу стоит план, поправить, если вышло иначе)
       const rows = ro ? t.items.map(i => made[i.pid] ? madeRow(i) : needRow(i)).join('') : t.items.map(i => made[i.pid]
         ? madeRow(i)
-        : `<div class="check ${sel.has(i.pid) ? 'on' : ''}" ${ro ? 'style="cursor:default"' : `data-pid="${esc(i.pid)}"`}><div class="box">✓</div><div class="pname"><b>${esc(i.name)}</b><span>${i.frz ? `❄️ в морозилке ${fmt(i.frozen)} ${esc(i.unit)} · держим минимум ${fmt(i.norm)}` : stockTxt(i.left > 0 ? i.left : i.have, i.unit, i.left > 0) + ' · норма ' + fmt(i.norm)}</span>
+        : `<div class="check" ${ro ? 'style="cursor:default"' : `data-pid="${esc(i.pid)}"`}><div class="box">✓</div><div class="pname"><b>${esc(i.name)}</b><span>${i.frz ? `❄️ в морозилке ${fmt(i.frozen)} ${esc(i.unit)} · держим минимум ${fmt(i.norm)}` : stockTxt(i.left > 0 ? i.left : i.have, i.unit, i.left > 0) + ' · норма ' + fmt(i.norm)}</span>
             <span>📋 По плану: <b>+${fmt(i.need)} ${esc(i.unit)}</b></span>
-            <label class="yld"><em>Сколько получилось</em><span class="field"><input data-y="${esc(i.pid)}" inputmode="decimal" enterkeyhint="done" placeholder="факт" value="${esc(yv[i.pid] != null ? yv[i.pid] : '')}"><small>${esc(i.unit)}</small></span></label>${fzField(i.pid, i.unit)}</div>${hasTk(i.pid) ? `<button class="tkbtn" data-tk="${esc(i.pid)}" data-amt="${i.need}">📖 Рецепт</button>` : `<div class="pill">+${fmt(i.need)} ${esc(i.unit)}</div>`}</div>`).join('');
+            <span class="tapin">Нажми, чтобы внести ›</span></div>${hasTk(i.pid) ? `<button class="tkbtn" data-tk="${esc(i.pid)}" data-amt="${i.need}">📖 Рецепт</button>` : `<div class="pill">+${fmt(i.need)} ${esc(i.unit)}</div>`}</div>`).join('');
       const allDone = t.items.every(i => made[i.pid]);
-      out += card(`<h2>Сварить сегодня</h2><p class="sub">${allDone ? 'Всё готово — спасибо! 🎉' : ro ? 'Что нужно сварить по последнему подсчёту' : 'Отметь, что сварил(а)'}</p>${rows}${!ro && !allDone ? madeBtn(false) : ''}`);
+      out += card(`<h2>Сварить сегодня</h2><p class="sub">${allDone ? 'Всё готово — спасибо! 🎉' : ro ? 'Что нужно сварить по последнему подсчёту' : 'Сварил(а) — нажми на заготовку, впиши сколько получилось и дату варки с наклейки'}</p>${rows}`);
     } else if (t.done && t.done.none) {
       out += empty('🌿', 'Сегодня варить не нужно', 'Всех заготовок хватает.');
     } else {
@@ -293,18 +287,15 @@ Object.assign(views, {
     const inList = {}; t.items.forEach(i => inList[i.pid] = 1);
     const extras = me.preps.filter(p => !inList[p.id] && !p.arch).map(p => ({ pid: p.id, name: p.name, unit: p.unit || '' }));
     const lastV = (me.last && me.last.values) || {};
-    // кнопка «Отметить сваренное»: пока список не сварен — в карточке «Сварить сегодня», потом — в «Сварил что-то ещё?» (видна, когда что-то выбрали)
-    const pending = t.items.some(i => !made[i.pid]), canMore = extras.some(x => !made[x.pid]);
     if (extras.length) {
-      const open = extraOpen != null ? extraOpen : (!t.items.length || extras.some(x => sel.has(x.pid) || made[x.pid]));
+      const open = extraOpen != null ? extraOpen : (!t.items.length || extras.some(x => made[x.pid]));
       const madeCnt = extras.filter(x => made[x.pid]).length;
       const rowsX = extras.map(x => made[x.pid] ? madeRow(x)
-        : `<div class="check ${sel.has(x.pid) ? 'on' : ''}" data-pid="${esc(x.pid)}"><div class="box">✓</div><div class="pname"><b>${esc(x.name)}</b><span>${stockTxt(lastV[x.pid], x.unit)} · по плану не нужно</span>
-            <label class="yld"><em>Итоговый выход</em><span class="field"><input data-y="${esc(x.pid)}" inputmode="decimal" enterkeyhint="done" placeholder="факт" value="${esc(yv[x.pid] != null ? yv[x.pid] : '')}"><small>${esc(x.unit)}</small></span></label>${fzField(x.pid, x.unit)}</div>${hasTk(x.pid) ? `<button class="tkbtn" data-tk="${esc(x.pid)}" data-amt="">📖 Рецепт</button>` : ''}</div>`).join('');
+        : `<div class="check" data-pid="${esc(x.pid)}"><div class="box">✓</div><div class="pname"><b>${esc(x.name)}</b><span>${stockTxt(lastV[x.pid], x.unit)} · по плану не нужно</span>
+            <span class="tapin">Нажми, чтобы внести ›</span></div>${hasTk(x.pid) ? `<button class="tkbtn" data-tk="${esc(x.pid)}" data-amt="">📖 Рецепт</button>` : ''}</div>`).join('');
       out += `<details class="card" id="extraBox" ${open ? 'open' : ''}><summary><div class="pname"><h2>${t.items.length ? 'Сварил что-то ещё?' : 'Сварил заготовку?'}</h2>
-        <p class="sub">${madeCnt ? 'Отмечено сверх списка: ' + madeCnt : 'Отметь, если сварил(а) то, чего не было в списке'}</p></div></summary>${rowsX}${pending || !canMore ? '' : madeBtn(!sel.size)}</details>`;
+        <p class="sub">${madeCnt ? 'Отмечено сверх списка: ' + madeCnt : 'Нажми на заготовку, если сварил(а) то, чего не было в списке'}</p></div></summary>${rowsX}</details>`;
     }
-    if (me.preps.length) out += `<button class="btn soft" id="lateBtn" style="margin-top:2px">📅 Забыл отметить варку? Внести за прошлый день</button>`;
     return out;
   },
 
@@ -327,7 +318,6 @@ Object.assign(binds, {
         haptic('success'); askLabel(r && r.label);
       } catch (er) { if (had) { sel.add(it.pid); render(); } }
     });
-    document.querySelectorAll('[data-fz]').forEach(inp => inp.oninput = () => { fzv[inp.dataset.fz] = inp.value; });
     // «✏️ Выход» — исправить итоговый выход у уже отмеченной заготовки
     document.querySelectorAll('[data-yedit]').forEach(b => b.onclick = async e => {
       e.stopPropagation();
@@ -349,54 +339,75 @@ Object.assign(binds, {
     });
     const xb = document.getElementById('extraBox');
     if (xb) xb.addEventListener('toggle', () => { extraOpen = xb.open; });
-    const lb = document.getElementById('lateBtn'); if (lb) lb.onclick = () => askLate();
-    const btn = document.getElementById('made'); if (!btn) return;
-    const dock = document.getElementById('madeDock'), pending = me.today.items.some(i => !(me.today.made || {})[i.pid]);
-    const sync = () => {
-      btn.disabled = !sel.size; btn.textContent = sel.size ? '✅ Отметить сваренное (' + sel.size + ')' : 'Выбери, что сварил(а)';
-      if (dock) dock.classList.toggle('hide', !pending && !sel.size);
-    };
+    // нажал на заготовку — окно: сколько получилось + дата варки (как на наклейке) → «Сохранить»
     document.querySelectorAll('[data-pid]').forEach(el => el.onclick = e => {
-      if (e.target.closest('.yld') || e.target.closest('[data-tk]')) return;   // клик по полю выхода не снимает выбор
-      const id = el.dataset.pid;
-      if (sel.has(id)) sel.delete(id); else sel.add(id);
-      el.classList.toggle('on', sel.has(id)); sync();
-      if (sel.has(id)) { const inp = el.querySelector('[data-y]'); if (inp) setTimeout(() => { inp.focus(); inp.select(); }, 50); }
-      try { tg.HapticFeedback.selectionChanged(); } catch (e) {}
+      if (e.target.closest('[data-tk]')) return;
+      try { tg.HapticFeedback.selectionChanged(); } catch (er) {}
+      askMade(el.dataset.pid);
     });
-    document.querySelectorAll('[data-y]').forEach(inp => inp.oninput = () => { yv[inp.dataset.y] = inp.value; inp.parentNode.classList.remove('bad'); });
-    btn.onclick = async () => {
-      if (!sel.size) return;
-      // итоговый выход обязателен по каждой отмеченной заготовке
-      const yields = {}, bad = [];
-      [...sel].forEach(pid => {
-        const inp = document.querySelector(`[data-y="${CSS.escape(pid)}"]`), v = inp ? toNum(inp.value) : '';
-        if (v === '' || !(v > 0)) { bad.push(inp); return; }
-        yields[pid] = v;
-      });
-      if (bad.length) { bad.forEach(i => i && i.parentNode.classList.add('bad')); if (bad[0]) bad[0].focus(); haptic('error'); toast('Впиши итоговый выход'); return; }
-      const pn = pid => me.preps.find(x => x.id === pid) || {};
-      const yc = Object.keys(yields).map(pid => ({ pid, v: yields[pid], unit: pn(pid).unit, name: pn(pid).name, inp: document.querySelector(`[data-y="${CSS.escape(pid)}"]`) }));
-      if (!(await fixBig(yc))) { haptic('error'); return; }
-      yc.forEach(c => yields[c.pid] = c.v);
-      // сколько из сваренного убрали в морозилку (только у заготовок, которые замораживают)
-      const freezes = {};
-      for (const pid of sel) {
-        const inp = document.querySelector(`[data-fz="${CSS.escape(pid)}"]`); let v = inp ? toNum(inp.value) : '';
-        if (v === '' || v === 0) continue;
-        const fc = { v, unit: pn(pid).unit, name: pn(pid).name + ' (в морозилку)', inp };
-        if (!(await fixBig([fc]))) { haptic('error'); return; }
-        v = fc.v;
-        if (isNaN(v) || v < 0 || v > yields[pid]) { inp.parentNode.classList.add('bad'); inp.focus(); haptic('error'); toast('В морозилку — не больше, чем сварено'); return; }
-        freezes[pid] = v;
-      }
-      // сразу на экране: заготовки отмечены, бот сохраняет в фоне; не получилось — отметки вернутся, выбор и цифры останутся
-      const pids = [...sel];
-      sel.clear(); toast('Молодец! 💪'); okMark();   // галочка сразу — отметка уже на экране
-      try {
-        const r = await quick('made', { pids: pids, yields: yields, freezes: freezes }, ['me', 'fridge'], () => { const t = me.today; t.made = t.made || {}; t.yields = t.yields || {}; pids.forEach(pid => { t.made[pid] = me.name; t.yields[pid] = yields[pid]; }); });
-        pids.forEach(pid => { delete yv[pid]; delete fzv[pid]; }); askLabel(r && r.label);
-      } catch (e) { pids.forEach(pid => sel.add(pid)); render(); }
-    };
   },
 });
+
+// Внести сваренное: заготовка → сколько получилось + дата варки (как на наклейке) → «Сохранить».
+// Сегодня — обычная отметка (made), прошлый день — задним числом (madeLate). Дату вписали сами — партия сразу считается промаркированной
+function askMade(pid) {
+  const p = me.preps.find(x => x.id === pid); if (!p) return;
+  const it = (me.today.items || []).find(i => i.pid === pid), unit = p.unit || '';
+  const today = (me.today && me.today.date) || new Date(Date.now() + 5 * 36e5).toISOString().slice(0, 10);
+  const dAdd = (d, k) => new Date(new Date(d + 'T12:00:00Z').getTime() + k * 864e5).toISOString().slice(0, 10);
+  const dm = d => d.slice(8, 10) + '.' + d.slice(5, 7);
+  const days = [today, dAdd(today, -1), dAdd(today, -2)], names = ['Сегодня', 'Вчера', 'Позавчера'];
+  let day = today;
+  closeSheet();
+  const wrap = document.createElement('div'); wrap.className = 'sheet-bg'; wrap.id = 'sheet';
+  wrap.innerHTML = `<div class="sheet"><div class="grab"></div><h2>✅ ${esc(p.name)}</h2>
+    <p class="sub" style="margin-top:4px">Впиши, сколько получилось, и выбери дату варки — ту же, что пишешь на наклейке. Срок годности бот посчитает сам</p>
+    <div class="amount"><span>Сколько получилось</span><input id="mq" inputmode="decimal" placeholder="${it && it.need > 0 ? esc(fmt(it.need)) : '0'}" value="${esc(yv[pid] != null ? yv[pid] : '')}"><b>${esc(unit)}</b></div>
+    ${p.frz ? `<div class="amount"><span>❄️ Из них в морозилку</span><input id="mf" inputmode="decimal" placeholder="0" value="${esc(fzv[pid] != null ? fzv[pid] : '')}"><b>${esc(unit)}</b></div>` : ''}
+    <p class="sub" style="margin:12px 0 0">Дата варки</p><div class="seg" id="md">${days.map((d, i) => `<button data-d="${d}" class="${i === 0 ? 'on st0' : ''}">${names[i]}, ${dm(d)}</button>`).join('')}<button data-d="pick">Другой день</button></div>
+    <label class="sub" id="mdw" style="display:none;margin-top:8px">Дата варки<input type="date" id="mdi" max="${today}" min="${dAdd(today, -365)}" value="${dAdd(today, -3)}" style="margin-top:6px;max-width:100%;box-sizing:border-box"></label>
+    <p class="sub" id="mwarn" style="display:none;margin-top:8px;color:var(--warm)"></p>
+    <button class="btn" id="mOk">💾 Сохранить</button><button class="btn soft" id="mNo">Отмена</button></div>`;
+  document.body.appendChild(wrap);
+  const $ = q => wrap.querySelector(q);
+  setTimeout(() => $('#mq').focus(), 60);
+  $('#mq').oninput = () => { yv[pid] = $('#mq').value; };
+  if ($('#mf')) $('#mf').oninput = () => { fzv[pid] = $('#mf').value; };
+  // срок уже вышел (если срок задан у заготовки) — предупреждаем: в журнал внесём, в холодильник не положим
+  const warn = () => { const sd = Number(p.shelf) > 0 ? Number(p.shelf) : 0, w = $('#mwarn'), gone = day < today && sd && dAdd(day, sd) <= today;
+    w.style.display = gone ? '' : 'none';
+    if (gone) w.textContent = '⚠️ Срок годности (' + sd + ' дн.) уже вышел — варку запишу в журнал и отчёты, но в холодильник не положу'; };
+  $('#mdi').onchange = () => { if ($('#mdi').value && $('#mdi').value <= today) day = $('#mdi').value; warn(); };
+  wrap.querySelectorAll('[data-d]').forEach(b => b.onclick = () => { const pk = b.dataset.d === 'pick'; $('#mdw').style.display = pk ? '' : 'none'; day = pk ? ($('#mdi').value || dAdd(today, -3)) : b.dataset.d; wrap.querySelectorAll('[data-d]').forEach(x => x.className = x === b ? 'on st0' : ''); warn(); });
+  $('#mNo').onclick = () => closeSheet();
+  wrap.onclick = e => { if (e.target === wrap) closeSheet(); };
+  // дату вписали сами — наклейку считаем сделанной, напоминание «промаркируй» не нужно
+  const marked = async label => { if (!label || !label.length) return; try { await call('batchMark', { ids: label.map(x => x.id) }); fridgeData = null; } catch (e) {} };
+  const expTxt = label => { const x = (label || []).find(y => y.exp); return x ? ' · годна до ' + new Date(x.exp).toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit' }) : ''; };
+  $('#mOk').onclick = async () => {
+    if (!day || day > today) { toast('Выбери дату варки'); return; }
+    const q = { v: toNum($('#mq').value), unit, inp: $('#mq') };
+    if (q.v === '' || !(q.v > 0)) { haptic('error'); toast('Впиши, сколько получилось'); $('#mq').focus(); return; }
+    const fv = p.frz ? toNum($('#mf').value) : '', f = { v: fv === '' ? 0 : fv, unit, inp: fv === '' ? null : $('#mf') };
+    if (!(await fixBig([q, f]))) return;
+    if (isNaN(f.v) || f.v < 0 || f.v > q.v) { haptic('error'); toast('В морозилку — не больше, чем сварено'); return; }
+    const b = $('#mOk'); b.disabled = true; b.textContent = 'Сохраняю…';
+    if (day === today) {
+      // сегодня — сразу на экране, бот сохраняет в фоне; не получилось — отметка вернётся, цифры останутся
+      closeSheet(); okMark();
+      try {
+        const r = await quick('made', { pids: [pid], yields: { [pid]: q.v }, freezes: f.v > 0 ? { [pid]: f.v } : {} }, ['me', 'fridge'], () => { const t = me.today; t.made = t.made || {}; t.yields = t.yields || {}; t.made[pid] = me.name; t.yields[pid] = q.v; });
+        delete yv[pid]; delete fzv[pid]; haptic('success'); toast('Сохранено ✅' + expTxt(r && r.label));
+        await marked(r && r.label);
+      } catch (e) {}
+      return;
+    }
+    try {
+      const r = await call('madeLate', { pid, day, q: q.v, f: f.v, _back: ['me', 'fridge'] });
+      closeSheet(); delete yv[pid]; delete fzv[pid]; fridgeData = r._fridge || null; haptic('success');
+      toast(r && r.expired ? 'Внесено за ' + dm(day) + ' — срок уже вышел, в холодильник не кладу' : 'Внесено за ' + dm(day) + ' ✅' + expTxt(r && r.label));
+      me = r._me || await call('me'); render();
+      await marked(r && r.label);
+    } catch (e) { toast(e.message); b.disabled = false; b.textContent = '💾 Сохранить'; }
+  };
+}

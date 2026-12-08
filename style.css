@@ -250,6 +250,7 @@
   .check.made{cursor:default}
   .check.made .box{background:var(--olive);border-color:var(--olive);color:var(--forest)}
   .check.made b{text-decoration:line-through;opacity:.6}
+  .check .tapin{display:block;margin-top:4px;font-size:13px;font-weight:600;color:var(--forest)}
   .yld{display:none;align-items:center;justify-content:space-between;gap:10px;margin-top:8px;cursor:default}
   .check.on .yld{display:flex}
   .yld em{font-style:normal;font-size:13px;font-weight:600;color:var(--forest)}
