@@ -52,7 +52,7 @@ function bmOpen(x) {
 }
 function bmNewDraft() {
   return { custom: true, id: '', t: 'Новое сообщение', title: '', on: true, atS: '10:00', tm: true, fx: true, freqK: 'd1', every: 3, dows: [], text: '', toK: 'group', whoK: 'all', ids: [],
-    tx: 'full', vars: ['имя', 'дата', 'день недели', 'на смене'] };
+    tx: 'full', vars: ['имя', 'дата', 'день недели', 'на смене', 'старший на смене'] };
 }
 function bmEdView() {
   const x = bmEd, chip = (attr, v, on, l) => `<button class="chip ${on ? 'on' : ''}" ${attr}="${esc(v)}">${esc(l)}</button>`;
