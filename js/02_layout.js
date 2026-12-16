@@ -34,7 +34,7 @@ function tabLocked(b) {   // нажали на вкладку с замком �
     : `🔒 У тебя нет доступа к вкладке «${tabName(k)}». Попроси администратора`);
 }
 const TAB_ALL = [['today', 'Сегодня'], ['count', 'Закрытие'], ['cash', 'Наличные'], ['tasks', 'Задачи'], ['events', 'События'], ['grafik', 'График'], ['fridge', 'Холодильник'], ['tk', 'Техкарты'], ['regs', 'Регламент'],
-  ['preps', 'Заготовки'], ['staff', 'Команда'], ['history', 'История'], ['mgmt', 'Управление']];
+  ['preps', 'Заготовки'], ['staff', 'Команда'], ['history', 'История'], ['cifry', 'Цифры'], ['mgmt', 'Управление']];
 function tabsBase() {
   if (me.orderer && !me.isAdmin) return me.grWe && me.grTab ? [['order', 'Заказ'], ['grafik', 'График']] : [['order', 'Заказ']];   // Азиз: сб/вс в Рассвете
   const tasksLbl = 'Задачи' + (me.openTasks ? `<span class="tabcount">${me.openTasks}</span>` : '');
@@ -137,6 +137,7 @@ const TAB_ICO = {
   preps: '<path d="M8 3h8M8.5 3v2.5L6.5 8v10.5A2.5 2.5 0 0 0 9 21h6a2.5 2.5 0 0 0 2.5-2.5V8l-2-2.5V3"/><path d="M6.5 12.5h11"/>',
   staff: '<circle cx="9" cy="8" r="3.2"/><path d="M3 19.5c.6-3.3 3-5 6-5s5.4 1.7 6 5"/><path d="M15.5 4.9a3.2 3.2 0 0 1 0 6.2M17.5 14.8c1.9.6 3.1 2.2 3.5 4.7"/>',
   history: '<path d="M3.5 12a8.5 8.5 0 1 0 2.5-6"/><path d="M3 4v4.5h4.5"/><path d="M12 7.5V12l3 2"/>',
+  cifry: '<path d="M3.5 20.5h17"/><path d="M5 16.5l4.5-5 3.5 3 6-7"/><path d="M15 7.5h4v4"/>',
   mgmt: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
   order: '<path d="M5 8h14l-1 12.5H6z"/><path d="M9 8V6.5a3 3 0 0 1 6 0V8"/>'
 };
