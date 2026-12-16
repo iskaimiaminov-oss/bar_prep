@@ -37,7 +37,7 @@ function cifSales(d) {
   return top + groups + pay;
 }
 function cifOff() {
-  return card(`<div class="empty"><div class="icon"><i class="bird"></i><em>🔌</em></div><h2>iiko ещё не подключена</h2>
+  return card(`<div class="empty"><div class="icon"><i class="bird"></i><em>⚡</em></div><h2>iiko ещё не подключена</h2>
     <p class="sub">Как только подключим iiko к боту, здесь появятся продажи за день, неделю и месяц</p></div>`);
 }
 function cifNet() {
