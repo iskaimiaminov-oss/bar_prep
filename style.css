@@ -623,6 +623,8 @@
 .cfptm em{font-style:normal;color:var(--muted);font-size:13px;white-space:nowrap}
 .cfpt small{display:block;font-size:12.5px;color:var(--muted)}
 .cfpt.other .cfbar i{background:var(--warm)}
+.cfpt.zero{padding:7px 0 5px;color:var(--muted)}
+.cfpt.zero .cfgh b,.cfpt.zero .cfgh span{font-weight:500}
 .cfpaysum{display:flex;justify-content:space-between;align-items:baseline;padding:10px 0 2px;border-top:2px solid var(--line);font-size:15px}
 .cfpaysum span{color:var(--muted)}
 .cfpaysum b{font-weight:700;white-space:nowrap}

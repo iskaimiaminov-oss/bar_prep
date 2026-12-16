@@ -27,7 +27,8 @@ function cifPays(d) {
   const L = d.payList || [];
   if (!L.length) return '';
   const max = Math.max(...L.map(x => Math.abs(Number(x.sum) || 0)), 1);
-  const rows = L.map(x => `<div class="cfpt${x.other ? ' other' : ''}"><div class="cfgh"><b>${esc(x.name)}</b><span>${esc(money(x.sum))}</span></div>
+  // zero — тип есть в iiko, но в этот период им не платили: серым, «0 сум», без полоски и доли
+  const rows = L.map(x => x.zero ? `<div class="cfpt zero"><div class="cfgh"><b>${esc(x.name)}</b><span>${esc(money(0))}</span></div></div>` : `<div class="cfpt${x.other ? ' other' : ''}"><div class="cfgh"><b>${esc(x.name)}</b><span>${esc(money(x.sum))}</span></div>
     <div class="cfptm"><div class="cfbar"><i style="width:${Math.max(2, Math.round(Math.abs(Number(x.sum) || 0) / max * 100))}%"></i></div><em>${x.share == null ? '' : cifShare1(x.share)}${x.checks == null ? '' : ' · ' + x.checks + ' ' + cifChk(x.checks)}</em></div>
     ${/яндекс|yandex/i.test(x.name) ? '<small>деньги приходят от Яндекса, в кассе их нет</small>' : ''}${x.other ? '<small>выручка по блюдам больше, чем по оплатам, — разница здесь</small>' : ''}</div>`).join('');
   return `<button class="cfpaybtn" id="cfPayBtn" aria-expanded="${cifPayOpen}" aria-controls="cfPayList">Откуда оплаты <span>${L.length}</span><i>▾</i></button>
