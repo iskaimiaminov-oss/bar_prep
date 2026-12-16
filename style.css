@@ -604,12 +604,29 @@
 .cfit{display:flex;justify-content:space-between;gap:10px;font-size:14.5px;padding:3px 0}
 .cfit span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .cfit em{font-style:normal;color:var(--muted);font-size:13px;white-space:nowrap}
-.cfpay{display:grid;grid-template-columns:1fr auto 44px;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--line);font-size:15px}
-.cfpay:first-of-type{border-top:0}
-.cfpay small{display:block;font-size:12.5px;color:var(--muted);margin-top:2px}
-.cfpay b{font-weight:600;white-space:nowrap}
-.cfpay em{font-style:normal;text-align:right;color:var(--muted);font-size:13px}
-.cfsep{height:6px}
+/* «Откуда оплаты» под выручкой: раскрывашка с каждым типом оплаты iiko (16_cifry.js, cifPays) */
+.cfpaybtn{display:inline-flex;align-items:center;gap:8px;margin-top:10px;border:0;background:var(--olive-soft);color:var(--forest-2);border-radius:999px;padding:8px 14px;font:inherit;font-size:14.5px;font-weight:600;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.cfpaybtn span{font-size:12.5px;font-weight:700;background:var(--forest);color:var(--cream);border-radius:999px;padding:1px 7px}
+.cfpaybtn i{font-style:normal;transition:transform .25s ease}
+.cfpaybtn[aria-expanded="true"] i{transform:rotate(180deg)}
+.cfpaybtn:active{transform:scale(.98)}
+.cfpaywrap{display:grid;grid-template-rows:0fr;transition:grid-template-rows .3s ease}
+.cfpaywrap.open{grid-template-rows:1fr}
+.cfpaywrap>div{overflow:hidden;min-height:0}
+.cfpaylist{padding-top:8px}
+.cfpt{padding:9px 0 7px;border-top:1px solid var(--line)}
+.cfpt:first-child{border-top:0}
+.cfpt .cfgh b{font-size:15px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cfpt .cfgh span{color:inherit;font-weight:600;font-size:15px}
+.cfptm{display:flex;align-items:center;gap:10px}
+.cfptm .cfbar{flex:1;margin:5px 0}
+.cfptm em{font-style:normal;color:var(--muted);font-size:13px;white-space:nowrap}
+.cfpt small{display:block;font-size:12.5px;color:var(--muted)}
+.cfpt.other .cfbar i{background:var(--warm)}
+.cfpaysum{display:flex;justify-content:space-between;align-items:baseline;padding:10px 0 2px;border-top:2px solid var(--line);font-size:15px}
+.cfpaysum span{color:var(--muted)}
+.cfpaysum b{font-weight:700;white-space:nowrap}
+@media (prefers-reduced-motion:reduce){.cfpaywrap,.cfpaybtn i{transition:none}}
 .cfdays{margin-top:14px}
 .cfdays .grow p{text-transform:none}
 #cfBody{transition:opacity .2s}
