@@ -1,13 +1,43 @@
 // Файл «js/16_cifry.js»: вкладка «📈 Цифры» — отчёты из iiko (бот: 22_iiko.gs → мост iiko-bridge)
 // Две точки — «Рассвет» и «Яндекс» (у каждой своя касса в iiko), отчёты строго раздельно, переключатель сверху.
-// Пока один отчёт — «Продажи»: день / неделя / месяц, выручка (под ней раскрывашка «Откуда оплаты» — каждый тип оплаты iiko), чеки, средний чек с % к прошлому периоду, хиты по группам.
-// «День» — лента дней как в «На смене» (сегодня и 7 дней назад, стрелки, свайп), по умолчанию вчера; неделя и месяц — последние.
+// Отчёты: «Продажи» — день / неделя / месяц, выручка (под ней раскрывашка «Откуда оплаты» — каждый тип оплаты iiko), чеки, средний чек с % к прошлому периоду, хиты по группам.
+// «Прогноз» — только у Рассвета: Завтра (часы, нужно/в графике, окна, брони, сверка «вчера») и Неделя (7 дней, нажатие — день по часам).
+// «День» — лента дней как в «На смене» (сегодня и 7 дней назад, стрелки, свайп), по умолчанию вчера.
+// «Неделя» и «Месяц» — такие же ленты: 12 последних недель / месяцев. Прошлые — целиком, текущие — по вчера. Боту уходит последний день периода (date).
 // Ответ бота cifrySales: {off} — iiko не подключена; {net} — мост не ответил; иначе данные (формат — в 22_iiko.gs, ikSales)
 let cifRep = 'sales', cifKind = 'day', cifPt = 'rassvet', cifDay = null;
 const CIF_BACK = 7;   // лента «День»: сегодня и 7 дней назад, дальше не листается
 const cifToday = () => (me.today && me.today.date) || new Date().toISOString().slice(0, 10);
 const cifMem = {};   // «точка:период[:день]» → { at, d }: переключил туда-обратно — без повторного запроса 5 минут
-const cifKey = () => cifPt + ':' + cifKind + (cifKind === 'day' ? ':' + cifDay : '');
+const cifSel = { week: null, month: null };   // выбранная неделя (её понедельник) и месяц ('YYYY-MM')
+const CIF_N = { week: 12, month: 12 };        // сколько недель / месяцев назад листается
+const CIF_MS = ['янв', 'фев', 'мар', 'апр', 'май', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'];
+const CIF_MG = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
+const CIF_MN = ['Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь', 'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'];
+const cifLast = () => addD(cifToday(), -1);   // вчера — последний полный день
+const cifMon = d => addD(d, -((new Date(d + 'T12:00:00Z').getUTCDay() + 6) % 7));
+const cifMAdd = (ym, n) => { const t = +ym.slice(0, 4) * 12 + +ym.slice(5, 7) - 1 + n; return Math.floor(t / 12) + '-' + String(t % 12 + 1).padStart(2, '0'); };
+const cifMEnd = ym => ym + '-' + String(new Date(Date.UTC(+ym.slice(0, 4), +ym.slice(5, 7), 0)).getUTCDate()).padStart(2, '0');
+// ключи ленты (от старых к новым): день — дата, неделя — понедельник, месяц — 'YYYY-MM'
+function cifKeys(kind) {
+  const k = kind || cifKind, out = [];
+  if (k === 'day') { for (let i = -CIF_BACK; i <= 0; i++) out.push(addD(cifToday(), i)); return out; }
+  if (k === 'week') { const m = cifMon(cifLast()); for (let i = CIF_N.week - 1; i >= 0; i--) out.push(addD(m, -7 * i)); return out; }
+  const ym = cifLast().slice(0, 7); for (let i = CIF_N.month - 1; i >= 0; i--) out.push(cifMAdd(ym, -i)); return out;
+}
+const cifCur = () => (cifKind === 'day' ? cifDay : cifSel[cifKind]);
+// последний день выбранного периода — его и просим у бота; текущая неделя / месяц — по вчера
+function cifEnd(key, kind) {
+  const k = kind || cifKind, last = cifLast();
+  if (k === 'day') return key;
+  const e = k === 'week' ? addD(key, 6) : cifMEnd(key);
+  return e < last ? e : last;
+}
+const cifOpen = () => cifKind !== 'day' && cifEnd(cifCur()) === cifLast() && cifEnd(cifCur()) < (cifKind === 'week' ? addD(cifCur(), 6) : cifMEnd(cifCur()));
+const cifKey = () => cifRep === 'fc' ? 'fc:' + cifFc + ':' + (cifFcD || '') : cifPt + ':' + cifKind + ':' + cifCur();
+// «Прогноз» (только Рассвет): Завтра / Неделя; cifFcD — день, открытый из недели (null — завтра)
+let cifFc = 'day', cifFcD = null;
+const CIF_FCK = [['day', 'Завтра'], ['week', 'Неделя']];
 const CIF_PTS = [['rassvet', 'Рассвет'], ['yandex', 'Яндекс']];
 const CIF_KINDS = [['day', 'День'], ['week', 'Неделя'], ['month', 'Месяц']];
 let cifPayOpen = false;   // «Откуда оплаты» раскрыто — помним, пока открыто приложение
@@ -45,40 +75,57 @@ function cifBindPay() {
   };
 }
 function cifHead() {
+  if (cifPt !== 'rassvet') cifRep = 'sales';   // прогноз — только по кассе Рассвета
+  const fc = cifRep === 'fc';
   return card(`<h2>📈 Цифры</h2><p class="sub">Данные из iiko — обновляются при каждом открытии</p>
     <div class="cfkinds cfpts" role="tablist" aria-label="Точка">${CIF_PTS.map(([k, l]) => `<button role="tab" aria-selected="${k === cifPt}" class="${k === cifPt ? 'on' : ''}" data-cfpt="${k}">${l}</button>`).join('')}</div>
-    <div class="chips" style="margin-top:12px"><button class="chip on" data-cfrep="sales">Продажи</button></div>
-    <div class="cfkinds">${CIF_KINDS.map(([k, l]) => `<button class="${k === cifKind ? 'on' : ''}" data-cfkind="${k}">${l}</button>`).join('')}</div>
-    ${cifKind === 'day' ? cifStrip() : ''}`);
+    <div class="chips" style="margin-top:12px"><button class="chip ${fc ? '' : 'on'}" data-cfrep="sales">Продажи</button>${cifPt === 'rassvet' ? `<button class="chip ${fc ? 'on' : ''}" data-cfrep="fc">Прогноз</button>` : ''}</div>
+    ${fc ? `<div class="cfkinds cfpts">${CIF_FCK.map(([k, l]) => `<button class="${k === cifFc && !(k === 'day' && cifFcD) ? 'on' : ''}" data-cffc="${k}">${l}</button>`).join('')}</div>`
+      : `<div class="cfkinds">${CIF_KINDS.map(([k, l]) => `<button class="${k === cifKind ? 'on' : ''}" data-cfkind="${k}">${l}</button>`).join('')}</div>
+    ${cifStrip()}`}`);
 }
-// Лента дней (классы ленты из «На смене»: .dayhead .navb .strip .dchip)
+// Лента дней / недель / месяцев (классы ленты из «На смене»: .dayhead .navb .strip .dchip)
 function cifStrip() {
-  const today = cifToday();
-  let chips = '';
-  for (let i = -CIF_BACK; i <= 0; i++) {
-    const d = addD(today, i), dt = new Date(d + 'T12:00:00Z');
-    chips += `<button class="dchip ${d === today ? 'today' : ''} ${d === cifDay ? 'on' : ''} ${dt.getUTCDay() === 1 && i !== -CIF_BACK ? 'wk' : ''}" data-cfday="${d}"><small>${wdS[dt.getUTCDay()]}</small><b>${dt.getUTCDate()}</b></button>`;
-  }
-  return `<div class="dayhead cfdays"><button class="navb" id="cfPrev">‹</button><div class="grow"><p class="sub" id="cfTitle" style="margin:0"></p></div><button class="navb" id="cfNext">›</button></div>
+  const today = cifToday(), cur = cifCur(), keys = cifKeys();
+  const chips = keys.map((k, i) => {
+    let sm, b, cls = '';
+    if (cifKind === 'day') { const dt = new Date(k + 'T12:00:00Z'); sm = wdS[dt.getUTCDay()]; b = dt.getUTCDate(); cls = (k === today ? 'today' : '') + (dt.getUTCDay() === 1 && i ? ' wk' : ''); }
+    else if (cifKind === 'week') { const e = addD(k, 6); sm = CIF_MS[+e.slice(5, 7) - 1]; b = (+k.slice(8)) + '–' + (+e.slice(8)); cls = i === keys.length - 1 ? 'today' : ''; }
+    else { sm = k.slice(0, 4); b = CIF_MS[+k.slice(5, 7) - 1]; cls = (i === keys.length - 1 ? 'today' : '') + (k.slice(5) === '01' && i ? ' wk' : ''); }
+    return `<button class="dchip ${cls} ${k === cur ? 'on' : ''}" data-cfday="${k}"><small>${sm}</small><b>${b}</b></button>`;
+  }).join('');
+  return `<div class="dayhead cfdays"><button class="navb" id="cfPrev" aria-label="Назад">‹</button><div class="grow"><p class="sub" id="cfTitle" style="margin:0"></p></div><button class="navb" id="cfNext" aria-label="Вперёд">›</button></div>
     <div class="strip" id="cfStrip">${chips}</div>`;
 }
-function cifDayHead(smooth) {   // подпись дня, стрелки, выделенный день по центру ленты
+function cifTitle() {
+  const k = cifCur();
+  if (cifKind === 'day') {
+    const diff = diffD(k, cifToday());
+    return new Date(k + 'T12:00:00Z').toLocaleDateString('ru-RU', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }) + (diff === 0 ? ' · сегодня' : diff === -1 ? ' · вчера' : '');
+  }
+  const open = cifOpen();
+  if (cifKind === 'week') {
+    const e = addD(k, 6), m1 = +k.slice(5, 7) - 1, m2 = +e.slice(5, 7) - 1;
+    return (m1 === m2 ? (+k.slice(8)) + '–' + (+e.slice(8)) + ' ' + CIF_MG[m2] : (+k.slice(8)) + ' ' + CIF_MG[m1] + ' – ' + (+e.slice(8)) + ' ' + CIF_MG[m2]) + (open ? ' · идёт' : '');
+  }
+  return CIF_MN[+k.slice(5, 7) - 1] + ' ' + k.slice(0, 4) + (open ? ' · идёт' : '');
+}
+function cifDayHead(smooth) {   // подпись периода, стрелки, выделенный по центру ленты
   const t = document.getElementById('cfTitle'); if (!t) return;
-  const diff = diffD(cifDay, cifToday());
-  t.textContent = new Date(cifDay + 'T12:00:00Z').toLocaleDateString('ru-RU', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }) +
-    (diff === 0 ? ' · сегодня' : diff === -1 ? ' · вчера' : '');
-  document.getElementById('cfPrev').disabled = diff <= -CIF_BACK;
-  document.getElementById('cfNext').disabled = diff >= 0;
+  t.textContent = cifTitle();
+  const keys = cifKeys(), i = keys.indexOf(cifCur());
+  document.getElementById('cfPrev').disabled = i <= 0;
+  document.getElementById('cfNext').disabled = i >= keys.length - 1;
   const strip = document.getElementById('cfStrip');
-  strip.querySelectorAll('.dchip').forEach(c => c.classList.toggle('on', c.dataset.cfday === cifDay));
+  strip.querySelectorAll('.dchip').forEach(c => c.classList.toggle('on', c.dataset.cfday === cifCur()));
   const on = strip.querySelector('.dchip.on');
   if (on) strip.scrollTo({ left: on.offsetLeft - strip.offsetLeft - (strip.clientWidth - on.offsetWidth) / 2, behavior: smooth ? 'smooth' : 'auto' });
 }
 function cifSales(d) {
   const k = (d.point || cifPt) + ':' + (d.kind || cifKind);
-  const live = (d.kind || cifKind) === 'day' && cifDay === cifToday();
+  const live = (d.kind || cifKind) === 'day' ? cifDay === cifToday() : cifOpen();
   const top = card(`<p class="cflbl">${esc(String(d.label || '').replace(/^./, c => c.toUpperCase()))}</p>
-    ${live ? '<p class="sub" style="margin:2px 0 6px">День ещё идёт — цифры на этот момент</p>' : ''}
+    ${live ? `<p class="sub" style="margin:2px 0 6px">${cifKind === 'day' ? 'День ещё идёт — цифры на этот момент' : (cifKind === 'week' ? 'Неделя' : 'Месяц') + ' ещё идёт — цифры по вчера'}</p>` : ''}
     <div class="cfbig">${cu('cf:rev:' + k, d.revenue, 'money')}</div>
     <div class="cfrow0">выручка ${cifPct(d.pct && d.pct.revenue)}</div>
     ${cifPays(d)}
@@ -93,6 +140,61 @@ function cifSales(d) {
     : card(`<h2>🏆 Хиты по группам</h2>${emptyMini('Продаж за этот период пока нет')}`);
   return top + groups;
 }
+// ── «Прогноз»: ответ бота cifryForecast / cifryWeek (формат — в 22_iiko.gs, ikForecast / ikWeek)
+const cifHH = h => String(h).padStart(2, '0');
+const cifDL = (k, wd) => new Date(k + 'T12:00:00Z').toLocaleDateString('ru-RU', { weekday: wd || 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
+const cifDayName = k => (k === addD(cifToday(), 1) ? 'завтра, ' : '') + cifDL(k);
+function cifWx(w) {   // погода строкой: утро / день / вечер и часы с осадками
+  if (!w || !w.length) return '';
+  const at = h => (w.find(x => x.h === h) || {}).t, tt = [[9, 'утром'], [14, 'днём'], [19, 'вечером']].filter(([h]) => at(h) != null).map(([h, l]) => `${l} ${at(h) > 0 ? '+' : ''}${at(h)}°`);
+  const wet = w.filter(x => x.p >= 0.2).map(x => x.h);
+  return '🌤 ' + tt.join(', ') + (wet.length ? ` · осадки ${cifHH(wet[0])}–${cifHH(wet[wet.length - 1] + 1)}` : ' · без осадков');
+}
+function cifFcOne(d) {
+  const p = d.peak || {}, hs = d.hours || [], mx = Math.max(1, ...hs.map(x => Math.max(x.hi || 0, x.checks || 0)));
+  const pc = n => Math.round((n || 0) / mx * 100);
+  const notes = [d.basis ? `по ${d.basis} таким же дням недели` : '', d.holiday && d.holiday !== 1 ? `праздник ×${String(d.holiday).replace('.', ',')}` : ''].filter(Boolean).join(' · ');
+  const top = card(`<p class="cflbl">🏠 Рассвет · прогноз на ${esc(cifDayName(d.day))}</p>
+    <div class="cfbig">≈ ${d.checks || 0} ${cifChk(d.checks || 0)}</div>
+    ${p.h != null ? `<div class="cfrow0">пик ${cifHH(p.h)}:00–${cifHH(p.h + 1)}:00 — ${p.checks} ${cifChk(p.checks)} (${p.lo}–${p.hi})</div>` : ''}
+    ${d.weather ? `<p class="sub" style="margin:8px 0 0">${esc(cifWx(d.weather))}</p>` : ''}
+    ${notes ? `<p class="sub" style="margin:4px 0 0">${esc(notes)}</p>` : ''}`);
+  const win = (d.windows || []).map(w => w.kind === 'more'
+    ? `<div class="fcw more">⚠️ Усилить ${cifHH(w.from)}–${cifHH(w.to)}: нужно ${w.need}, в графике ${w.staff}</div>`
+    : `<div class="fcw less">↔️ Можно сдвинуть выход ${cifHH(w.from)}–${cifHH(w.to)}: нужно ${w.need}, в графике ${w.staff}</div>`).join('');
+  const people = card(`<h2>👥 Люди на смене</h2>${!d.inGraph ? `<p class="sub">Этого дня ещё нет в графике — сравнить не с чем, ниже только сколько людей нужно</p>`
+    : win || `<p class="sub">По графику людей хватает весь день ✓</p>`}${d.norm ? `<p class="sub" style="margin:8px 0 0">Норма: ≈ ${String(d.norm).replace('.', ',')} ${d.norm % 1 ? 'чека' : cifChk(d.norm)} на человека в час</p>` : ''}`);
+  const rows = card(`<h2>🕐 По часам</h2><p class="sub">Полоска — ожидаемые чеки, светлая часть — разброс</p>` + hs.map(x => {
+    const bad = x.staff != null && x.staff < x.need && x.checks > 0, much = x.staff != null && x.staff > x.need + 1;
+    return `<div class="fch${x.h === p.h ? ' pk' : ''}"><span class="fct">${cifHH(x.h)}</span>
+      <div class="fcb"><s style="left:${pc(x.lo)}%;width:${Math.max(0, pc(x.hi) - pc(x.lo))}%"></s><i style="width:${pc(x.checks)}%"></i></div>
+      <b>${x.checks}</b></div>
+      <div class="fcs${bad ? ' bad' : much ? ' much' : ''}">нужно ${x.need}${x.staff != null ? ` · в графике ${x.staff}${x.who && x.who.length ? ' — ' + esc(x.who.join(', ')) : ''}` : ''}${x.extra ? ` · <em>+${x.extra} бронь</em>` : ''}</div>`;
+  }).join(''));
+  const bk = (d.bookings || []).length || (d.events || []).length ? card(`<h2>📅 Брони и события</h2>` +
+    (d.bookings || []).map(b => `<div class="cfit"><span>${esc(b.time || '')} · ${esc(b.guest || 'Бронь')}</span><em>${b.people || '?'} чел.</em></div>`).join('') +
+    (d.events || []).map(e => `<div class="cfit"><span>${esc(e.time || '')} · ${esc(e.title || '')}</span><em>событие</em></div>`).join('')) : '';
+  const c = d.check, e = d.err;
+  const chk = card(`<h2>🎯 Насколько точен</h2>
+    ${!c || c.none ? `<p class="sub">Сверки за вчера пока нет — прогноз на день запоминается, когда его открывают накануне</p>`
+      : `<p style="margin:0">Вчера: прогноз ${c.plan}, факт ${c.fact} ${cifChk(c.fact)}${c.peakErr != null ? `, в пике ошиблись на ${c.peakErr}` : ''}</p>
+      ${c.peak && c.peak.planH !== c.peak.factH ? `<p class="sub" style="margin:4px 0 0">Пик ждали в ${cifHH(c.peak.planH)}:00, а был в ${cifHH(c.peak.factH)}:00</p>` : ''}`}
+    ${e && e.n != null ? `<p class="sub" style="margin:8px 0 0">Обычно ошибаемся в пиковый час на ${e.n} ${cifChk(e.n)} (${e.from === 'checks' ? `по ${e.count} сверкам` : 'оценка по истории'})</p>` : ''}`);
+  return top + people + rows + bk + chk;
+}
+function cifFcWeek(d) {
+  return card(`<p class="cflbl">🏠 Рассвет · прогноз на неделю</p><p class="sub" style="margin:2px 0 6px">Нажми на день — откроется по часам</p>` +
+    (d.days || []).map(x => {
+      const w = x.windows || [], more = w.filter(v => v.kind === 'more').length, less = w.length - more;
+      const st = x.empty ? 'мало данных' : !x.inGraph ? 'нет в графике' : more ? `⚠️ усилить: ${more}` : less ? `↔️ сдвинуть: ${less}` : 'людей хватает ✓';
+      return `<button class="fcd${more ? ' bad' : ''}" data-fcday="${x.day}"${x.empty ? ' disabled' : ''}><span><b>${esc(cifDL(x.day, 'short'))}</b><small>${st}</small></span>
+        <em>${x.empty ? '—' : `≈ ${x.checks}<small>${x.peak && x.peak.h != null ? `пик ${cifHH(x.peak.h)}:00` : ''}</small>`}</em></button>`;
+    }).join(''));
+}
+function cifFcEmpty() {
+  return card(`<div class="empty"><div class="icon"><i class="bird"></i></div><h2>Мало данных</h2>
+    <p class="sub">Для прогноза нужна история продаж Рассвета хотя бы за несколько недель — как накопится, здесь появятся часы и люди</p></div>`);
+}
 function cifOff() {
   return card(`<div class="empty"><div class="icon"><i class="bird"></i><em>⚡</em></div><h2>iiko ещё не подключена</h2>
     <p class="sub">Как только подключим iiko к боту, здесь появятся продажи за день, неделю и месяц</p></div>`);
@@ -105,30 +207,35 @@ function cifNet() {
 async function cifBody() {
   const key = cifKey(), m = cifMem[key];
   let d = m && Date.now() - m.at < 5 * 60e3 ? m.d : null;
+  const fc = cifRep === 'fc';
   if (!d) {
-    const q = { kind: cifKind, point: cifPt };
-    if (cifKind === 'day') q.date = cifDay;
-    try { d = await call('cifrySales', q); } catch (e) { return cifNet(); }
+    const [a, q] = !fc ? ['cifrySales', { kind: cifKind, point: cifPt, date: cifEnd(cifCur()) }]
+      : cifFc === 'week' ? ['cifryWeek', { point: 'rassvet' }] : ['cifryForecast', cifFcD ? { point: 'rassvet', date: cifFcD } : { point: 'rassvet' }];
+    try { d = await call(a, q); } catch (e) { return cifNet(); }
     if (d && !d.off && !d.net) cifMem[key] = { at: Date.now(), d };
   }
   if (!d || d.off) return cifOff();
   if (d.net) return cifNet();
-  return cifSales(d);
+  if (!fc) return cifSales(d);
+  if (d.empty) return cifFcEmpty();
+  return cifFc === 'week' ? cifFcWeek(d) : cifFcOne(d);
 }
 Object.assign(views, {
   async cifry() {
     const t = cifToday();
     if (!cifDay || diffD(cifDay, t) < -CIF_BACK || cifDay > t) cifDay = addD(t, -1);   // по умолчанию вчера
+    for (const k of ['week', 'month']) { const ks = cifKeys(k); if (ks.indexOf(cifSel[k]) < 0) cifSel[k] = ks[ks.length - 1]; }   // по умолчанию — текущие
     return cifHead() + `<div id="cfBody">${await cifBody()}</div>`;
   }
 });
 // Сменить день: шапка сразу, тело — когда придёт ответ (пока грузится — приглушено)
 let cifSeq = 0;
 async function cifGo(n) {
-  const nd = addD(cifDay, n), diff = diffD(nd, cifToday());
-  if (diff < -CIF_BACK || diff > 0) return;
+  const keys = cifKeys(), i = keys.indexOf(cifCur()) + n;
+  if (i < 0 || i >= keys.length) return;
   try { tg.HapticFeedback.selectionChanged(); } catch (e) {}
-  cifDay = nd; cifDayHead(true);
+  if (cifKind === 'day') cifDay = keys[i]; else cifSel[cifKind] = keys[i];
+  cifDayHead(true);
   const body = document.getElementById('cfBody'); if (!body) return;
   const my = ++cifSeq;
   body.classList.add('cfwait');
@@ -156,11 +263,15 @@ Object.assign(binds, {
     const rb = document.querySelector('#main [data-retry]');
     if (rb) rb.addEventListener('click', () => { delete cifMem[cifKey()]; });
     cifBindPay();
-    if (cifKind !== 'day' || !document.getElementById('cfStrip')) return;
+    const pick = fn => () => { try { tg.HapticFeedback.selectionChanged(); } catch (e) {} fn(); render(); };
+    document.querySelectorAll('[data-cfrep]').forEach(b => b.onclick = b.dataset.cfrep === cifRep ? null : pick(() => { cifRep = b.dataset.cfrep; }));
+    document.querySelectorAll('[data-cffc]').forEach(b => b.onclick = pick(() => { cifFc = b.dataset.cffc; cifFcD = null; }));
+    document.querySelectorAll('[data-fcday]').forEach(b => b.onclick = pick(() => { cifFc = 'day'; cifFcD = b.dataset.fcday === addD(cifToday(), 1) ? null : b.dataset.fcday; }));
+    if (!document.getElementById('cfStrip')) return;
     document.getElementById('cfPrev').onclick = () => cifGo(-1);
     document.getElementById('cfNext').onclick = () => cifGo(1);
-    document.querySelectorAll('[data-cfday]').forEach(c => c.onclick = () => { const n = diffD(c.dataset.cfday, cifDay); if (n) cifGo(n); });
-    const body = document.getElementById('cfBody');   // свайп по отчёту — соседний день, как в «На смене»
+    document.querySelectorAll('[data-cfday]').forEach(c => c.onclick = () => { const ks = cifKeys(), n = ks.indexOf(c.dataset.cfday) - ks.indexOf(cifCur()); if (n) cifGo(n); });
+    const body = document.getElementById('cfBody');   // свайп по отчёту — соседний день / неделя / месяц, как в «На смене»
     let x0 = null, y0 = null;
     body.addEventListener('touchstart', e => { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; }, { passive: true });
     body.addEventListener('touchend', e => {
