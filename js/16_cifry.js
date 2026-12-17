@@ -77,7 +77,7 @@ function cifBindPay() {
 function cifHead() {
   if (cifPt !== 'rassvet') cifRep = 'sales';   // прогноз — только по кассе Рассвета
   const fc = cifRep === 'fc';
-  return card(`<h2>📈 Цифры</h2><p class="sub">Данные из iiko — обновляются при каждом открытии</p>
+  return card(`<div class="cfhd"><div class="grow"><h2>📈 Цифры</h2><p class="sub">Данные из iiko — обновляются при каждом открытии</p></div><button class="btn soft cffbtn" id="cfFile">📄 Отчёт файлом</button></div>
     <div class="cfkinds cfpts" role="tablist" aria-label="Точка">${CIF_PTS.map(([k, l]) => `<button role="tab" aria-selected="${k === cifPt}" class="${k === cifPt ? 'on' : ''}" data-cfpt="${k}">${l}</button>`).join('')}</div>
     <div class="chips" style="margin-top:12px"><button class="chip ${fc ? '' : 'on'}" data-cfrep="sales">Продажи</button>${cifPt === 'rassvet' ? `<button class="chip ${fc ? 'on' : ''}" data-cfrep="fc">Прогноз</button>` : ''}</div>
     ${fc ? `<div class="cfkinds cfpts">${CIF_FCK.map(([k, l]) => `<button class="${k === cifFc && !(k === 'day' && cifFcD) ? 'on' : ''}" data-cffc="${k}">${l}</button>`).join('')}</div>`
@@ -260,6 +260,7 @@ Object.assign(binds, {
       try { tg.HapticFeedback.selectionChanged(); } catch (e) {}
       cifPt = b.dataset.cfpt; render();
     });
+    const fb = document.getElementById('cfFile'); if (fb) fb.onclick = () => cifFileSheet();
     const rb = document.querySelector('#main [data-retry]');
     if (rb) rb.addEventListener('click', () => { delete cifMem[cifKey()]; });
     cifBindPay();
@@ -282,3 +283,59 @@ Object.assign(binds, {
     cifDayHead(false);
   }
 });
+
+// «📄 Отчёт файлом» (с 17.12): нижнее окно — отчёт, точка, период → бот (cifryFile, 24_cifryfile.gs) присылает PDF + Excel в личку.
+// Себестоимость можно и по обеим точкам сразу. Свои даты — до вчера, не больше 3 месяцев (проверяет и бот). Ответ: {sent} | {off} | {net} | {err}
+const cifF = { rep: 'sales', pt: null, kind: 'week', from: '', to: '' };
+function cifFileSheet() {
+  const y = cifLast(), mn = addD(y, -365);
+  if (!cifF.pt) cifF.pt = cifPt;
+  if (!cifF.to) { cifF.to = y; cifF.from = addD(y, -6); }
+  closeSheet();
+  const wrap = document.createElement('div'); wrap.className = 'sheet-bg'; wrap.id = 'sheet';
+  const seg = (name, list, cur) => `<div class="cfkinds cfpts cfseg" style="grid-template-columns:repeat(${list.length},1fr)">${list.map(([k, l]) => `<button class="${k === cur ? 'on' : ''}" data-${name}="${k}">${l}</button>`).join('')}</div>`;
+  const draw = () => {
+    if (cifF.rep === 'sales' && cifF.pt === 'all') cifF.pt = cifPt === 'yandex' ? 'yandex' : 'rassvet';
+    const pts = cifF.rep === 'cost' ? CIF_PTS.concat([['all', 'Обе']]) : CIF_PTS;
+    const per = { day: 'вчера', week: 'эта неделя по вчера', month: 'этот месяц по вчера' }[cifF.kind];
+    wrap.innerHTML = `<div class="sheet"><div class="grab"></div><h2>📄 Отчёт файлом</h2>
+      <p class="sub" style="margin-top:4px">Бот пришлёт в личку два файла — PDF и Excel</p>
+      <p class="cflbl">Отчёт</p>${seg('ffrep', [['sales', 'Продажи'], ['cost', 'Себестоимость']], cifF.rep)}
+      <p class="cflbl">Точка</p>${seg('ffpt', pts, cifF.pt)}
+      <p class="cflbl">Период</p>${seg('ffkind', [['day', 'День'], ['week', 'Неделя'], ['month', 'Месяц'], ['range', 'Свои даты']], cifF.kind)}
+      ${cifF.kind === 'range' ? `<div class="amount"><span>С</span><input id="ffFrom" type="date" min="${mn}" max="${y}" value="${cifF.from}"></div>
+        <div class="amount"><span>По</span><input id="ffTo" type="date" min="${mn}" max="${y}" value="${cifF.to}"></div>` : `<p class="sub" style="margin-top:8px">${per} — сравню с таким же прошлым периодом</p>`}
+      ${cifF.rep === 'cost' ? '<p class="sub" style="margin-top:8px">Себестоимость считает iiko по техкартам и ценам прихода — точность зависит от них</p>' : ''}
+      <p class="sub" id="ffErr" style="display:none;margin-top:8px;color:var(--warm)"></p>
+      <button class="btn" id="ffGo">📨 Прислать в личку</button><button class="btn soft" id="ffNo">Отмена</button></div>`;
+    const $ = q => wrap.querySelector(q);
+    const pick = (name, key) => wrap.querySelectorAll(`[data-${name}]`).forEach(b => b.onclick = () => { try { tg.HapticFeedback.selectionChanged(); } catch (e) {} cifF[key] = b.dataset[name]; draw(); });
+    pick('ffrep', 'rep'); pick('ffpt', 'pt'); pick('ffkind', 'kind');
+    if ($('#ffFrom')) { $('#ffFrom').onchange = () => { cifF.from = $('#ffFrom').value; }; $('#ffTo').onchange = () => { cifF.to = $('#ffTo').value; }; }
+    $('#ffNo').onclick = () => closeSheet();
+    $('#ffGo').onclick = async () => {
+      const err = t => { const e = $('#ffErr'); e.textContent = t; e.style.display = ''; haptic('error'); };
+      let q = { rep: cifF.rep, kind: cifF.kind, point: cifF.pt, date: y };
+      if (cifF.kind === 'range') {
+        if (!cifF.from || !cifF.to) return err('Выбери обе даты');
+        const [a, b] = cifF.from <= cifF.to ? [cifF.from, cifF.to] : [cifF.to, cifF.from];
+        if (b > y) return err('Выбери даты до вчера — сегодняшний день ещё идёт');
+        if (diffD(b, a) > 92) return err('Слишком длинный период — не больше 3 месяцев');
+        q = Object.assign(q, { from: a, date: b });
+      }
+      const btn = $('#ffGo'); btn.disabled = true; btn.textContent = '⏳ Собираю файлы…';
+      let r = null;
+      try { r = await call('cifryFile', q); } catch (e) { r = { err: 'Нет связи — попробуй ещё раз' }; }
+      if (!document.getElementById('sheet')) return;
+      btn.disabled = false; btn.textContent = '📨 Прислать в личку';
+      if (r && r.sent) {
+        okMark(); toast(r.sent < r.total ? 'Файл в личке ✓ (Excel не собрался — только PDF)' : 'Файл в личке ✓');
+        btn.textContent = '✓ Файл в личке'; btn.disabled = true; setTimeout(closeSheet, 1200); return;
+      }
+      err(!r ? 'Что-то пошло не так — попробуй ещё раз' : r.off ? 'iiko ещё не подключена' : r.net ? 'iiko сейчас не ответила — попробуй ещё раз' : r.err || 'Что-то пошло не так — попробуй ещё раз');
+    };
+  };
+  draw();
+  wrap.onclick = e => { if (e.target === wrap) closeSheet(); };
+  document.body.appendChild(wrap);
+}

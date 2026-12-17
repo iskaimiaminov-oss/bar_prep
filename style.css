@@ -657,3 +657,9 @@
 .fcd em{font-style:normal;font-size:16px;font-weight:700;text-align:right;white-space:nowrap}
 .fcd:disabled{opacity:.55;cursor:default}
 .fcd:active:not(:disabled){transform:scale(.99)}
+
+/* «📄 Отчёт файлом» (с 17.12): кнопка в шапке «Цифр» и нижнее окно */
+.cfhd{display:flex;align-items:flex-start;gap:10px}.cfhd .grow{flex:1;min-width:0}
+.btn.cffbtn{width:auto;margin:0;padding:9px 12px;font-size:14px;white-space:nowrap;flex:none}
+.cflbl{margin:14px 0 0;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--forest-2);opacity:.75;font-weight:700}
+.cfseg{margin-top:6px!important}.cfseg button{font-size:14px;padding:9px 2px}
