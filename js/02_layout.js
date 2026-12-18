@@ -11,21 +11,22 @@ function header() {
     <div class="brand"><img class="logo" src="${LOGO}" alt=""><div><h1>Рассвет</h1><p>Твоя любимая кофейня🫶</p></div></div>
     <div class="hello">Привет, ${esc(first)} 👋</div></div>`;
 }
-// «🎄 Штоллен» — всегда первая и закреплена у всех, кроме точек Яндекс/Узум (личный порядок её не двигает)
-const TAB_PIN = ['sht', '🎄 Штоллен'];
-function tabPinned() { return !!me && !(me.orderer && !me.isAdmin); }   // выключили в «Управление» → «Вкладки» — остаётся первой, но с замком
-function tabsList() { return (tabPinned() ? [TAB_PIN] : []).concat(sortTabs(tabsBase())); }   // все вкладки панели, и с замком тоже
+// «🎄 Штоллен» и «🥗 Салаты» (с 18.12) — всегда первые и закреплены у всех, кроме точек Яндекс/Узум (личный порядок их не двигает)
+const TAB_PINS = [['sht', '🎄 Штоллен'], ['sal', '🥗 Салаты']];
+const isPin = k => TAB_PINS.some(x => x[0] === k);
+function tabPinned() { return !!me && !(me.orderer && !me.isAdmin); }   // выключили в «Управление» → «Вкладки» — остаются первыми, но с замком
+function tabsList() { return (tabPinned() ? TAB_PINS : []).concat(sortTabs(tabsBase())); }   // все вкладки панели, и с замком тоже
 function tabsOpen() { return tabsList().filter(x => !tabLock(x[0])); }   // куда можно зайти
 // замок (с 01.12): '' — открыта, 'acc' — закрыли человеку в «Управление» → «Персонал», 'off' — выключена у всех в «Управление» → «Вкладки» (на админов и управляющих не действует — me.toFree, бот шлёт им пустой tabsOff).
 // Какие вкладки показывать с замком, решает бот (me.lock, acLocked в 19b_access.gs): только те, что человеку положены, а не совсем чужие
 function tabLock(k) {
   if (!me || (me.orderer && !me.isAdmin)) return '';
   const off = (me.tabsOff || []).indexOf(k) >= 0;
-  if (k === TAB_PIN[0]) return off ? 'off' : '';
+  if (isPin(k)) return off ? 'off' : '';
   if ((me.lock || []).indexOf(k) < 0) return '';
   return off ? 'off' : 'acc';
 }
-const tabName = k => k === TAB_PIN[0] ? 'Штоллен' : (TAB_ALL.find(x => x[0] === k) || [k, k])[1];
+const tabName = k => k === 'sht' ? 'Штоллен' : k === 'sal' ? 'Салаты' : (TAB_ALL.find(x => x[0] === k) || [k, k])[1];
 function tabLocked(b) {   // нажали на вкладку с замком — не открываем, объясняем и «трясём» её
   const k = b.dataset.tab, why = tabLock(k);
   haptic('error');
@@ -96,16 +97,16 @@ function tabFinish() {
   const bar = s.bar, el = s.el;
   bar.classList.remove('drag'); el.classList.remove('lift'); el.style.transform = '';
   setTimeout(() => moveInd(true), 0);   // плашка активной — на новое место вкладки
-  const all = [...bar.querySelectorAll('.tab')].map(t => t.dataset.tab), ord = all.filter(k => k !== TAB_PIN[0]);
+  const all = [...bar.querySelectorAll('.tab')].map(t => t.dataset.tab), ord = all.filter(k => !isPin(k));
   if (all.join() === tabsList().map(x => x[0]).join()) return;
-  if (all[0] !== TAB_PIN[0] && tabPinned()) setTimeout(render, 0);   // перетащили что-то перед закреплённой — вернём её первой
+  if (tabPinned() && all.slice(0, TAB_PINS.length).join() !== TAB_PINS.map(x => x[0]).join()) setTimeout(render, 0);   // перетащили что-то перед закреплёнными — вернём их первыми
   me.tabOrder = ord.join(','); render.tabScroll = bar.scrollLeft;
   haptic('success');
   call('tabOrder', { o: ord }).catch(e => toast('Порядок не сохранился: ' + e.message));
 }
 function initTabDrag(bar) {
   bar.addEventListener('pointerdown', e => {
-    const el = e.target.closest('.tab'); if (!el || el.dataset.tab === TAB_PIN[0] || tabSt || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    const el = e.target.closest('.tab'); if (!el || isPin(el.dataset.tab) || tabSt || (e.pointerType === 'mouse' && e.button !== 0)) return;
     tabSt = { bar, el, id: e.pointerId, x0: e.clientX, y0: e.clientY, on: false, px: e.clientX - bar.getBoundingClientRect().left };
     tabSt.timer = setTimeout(tabStart, 400);
   });
@@ -125,6 +126,7 @@ function initTabDrag(bar) {
 // Панель живёт вне #app и не пересоздаётся при каждой отрисовке — поэтому плашка едет плавно, а не прыгает
 const TAB_ICO = {
   sht: '<path d="M12 2.5l4.5 6h-2.2l3.7 5h-2.5l3.5 5H5l3.5-5H6l3.7-5H7.5z"/><path d="M12 18.5V22"/>',
+  sal: '<path d="M3 11h18a9 9 0 0 1-18 0z"/><path d="M9 20.5h6"/><path d="M8 11c-.6-2.4.7-4.6 3-5 .3 2.3-.9 4.2-3 5zM13 11c.2-2.6 2.3-4.3 5-4-.4 2.4-2.4 3.9-5 4z"/>',
   today: '<path d="M3 18h18M6.5 18a5.5 5.5 0 0 1 11 0M12 4.5v3M5.3 10.3l1.6 1.4M18.7 10.3l-1.6 1.4M8.5 21.5h7"/>',
   count: '<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>',
   cash: '<rect x="2.5" y="6" width="19" height="12" rx="2.5"/><circle cx="12" cy="12" r="2.6"/><path d="M6 9.5v5M18 9.5v5"/>',
@@ -143,7 +145,7 @@ const TAB_ICO = {
 };
 const tabIco = k => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${TAB_ICO[k] || TAB_ICO.today}</svg>`;
 const TAB_LK = '<i class="lk" aria-label="закрыта"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="10.5" width="14" height="10" rx="2.5" fill="currentColor"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/></svg></i>';   // замок на иконке
-const tabLbl = (k, l) => k === TAB_PIN[0] ? 'Штоллен' : l;   // у «🎄 Штоллен» ёлка уже в иконке
+const tabLbl = (k, l) => isPin(k) ? tabName(k) : l;   // у закреплённых эмодзи уже в иконке (ёлка, миска)
 function tabbar() {
   let nav = document.getElementById('tabbar');
   if (nav) return nav;
@@ -252,7 +254,7 @@ function netBanner() {   // пропал интернет — плашка св�
 render.seq = 0;
 async function render() {
   const tl0 = tabsList(), op = tabsOpen();   // вкладку закрыли (замок или её нет) — на первую доступную
-  if (op.length && (tab === TAB_PIN[0] || TAB_ALL.some(x => x[0] === tab)) && !op.some(x => x[0] === tab)) tab = op[0][0];
+  if (op.length && (isPin(tab) || TAB_ALL.some(x => x[0] === tab)) && !op.some(x => x[0] === tab)) tab = op[0][0];
   const my = ++render.seq;
   // та же вкладка — после перерисовки остаёмся на том же месте экрана (иначе прыгает наверх)
   const keep = tab === render.lastTab && !render.toTop, y = window.scrollY;
