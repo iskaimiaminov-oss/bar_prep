@@ -1,25 +1,30 @@
 // Файл «js/17_salaty.js»: вкладка «🥗 Салаты» — предзаказ салатов (бот: 25_salaty.gs), устроена как штоллены (js/15_shtollen.js)
-// Закреплена второй, сразу после «🎄 Штоллен» (TAB_PINS в 02_layout.js). Салаты и фасовки — из листа «Цены» таблицы салатов (salData.menu).
+// Закреплена второй, сразу после «🎄 Штоллен» (TAB_PINS в 02_layout.js). Салаты — из листа «Цены» таблицы салатов (salData.menu), только с ценой за 1 кг.
+// С 18.12 фасовка одна — «1 кг»: выбора фасовки нет, в строке «салат → сколько кг». Старая фасовка у старых заказов сохраняется при правке.
 // Обязательно: дата, время, имя, телефон, хотя бы один салат целиком, как получит, предоплата; адрес — при доставке; способ и сумма — как у штолленов.
 let salData = null, salOpen = false;
 let salF = null;   // форма: новый заказ или правка (id)
 const salQ = q => String(Math.round(Number(q) * 100) / 100).replace('.', ',');
 const salNum = x => Number(String(x == null ? '' : x).replace(',', '.').replace(/\s/g, ''));
-const salItemsText = o => (o.items || []).map(it => it.s + ' ' + it.f + ' × ' + salQ(it.q)).join(', ');
-function salNew() { return { id: '', name: '', phone: '', date: '', time: '', items: [{ s: '', f: '', q: '1' }], how: '', addr: '', pay: '', pm: '', pa: {}, paid: '', noteO: '', note: '' }; }
+const SAL_PACK = '1 кг';
+const salItText = it => it.f === SAL_PACK ? it.s + ' ' + salQ(it.q) + ' кг' : it.s + ' ' + it.f + ' × ' + salQ(it.q);
+const salItemsText = o => (o.items || []).map(salItText).join(', ');
+const salCookQ = c => c.u ? salQ(c.q) + ' ' + c.u : '× ' + salQ(c.q);
+function salNew() { return { id: '', name: '', phone: '', date: '', time: '', items: [{ s: '', f: SAL_PACK, q: '1' }], how: '', addr: '', pay: '', pm: '', pa: {}, paid: '', noteO: '', note: '' }; }
 function salPrice(s, f) { const m = ((salData && salData.menu) || []).find(x => x.s === s); return m && m.p[f] > 0 ? m.p[f] : 0; }
 function salFormSum() { return salF.items.reduce((a, it) => a + salPrice(it.s, it.f) * (salNum(it.q) || 0), 0); }
-// строки салатов: салат → фасовка (только те, где есть цена) → количество; «✕» — убрать строку
+// строки салатов: салат (с ценой за кг) → сколько кг; «✕» — убрать строку. Фасовка всегда 1 кг
 function salItemsHtml() {
   const menu = salData.menu || [], max = salData.max || 5, rows = salF.items;
   const opt = (v, l, on) => `<option value="${esc(v)}"${on ? ' selected' : ''}>${esc(l)}</option>`;
   return rows.map((it, i) => {
-    const m = menu.find(x => x.s === it.s), packs = m ? Object.keys(m.p) : [];
-    return `<div class="sal-it" style="display:grid;grid-template-columns:1fr auto;gap:6px;align-items:end;margin-top:${i ? 10 : 0}px">
-      <label style="margin:0">Салат ${rows.length > 1 ? i + 1 : ''}<select data-sas="${i}">${opt('', 'Выбери салат', !it.s)}${menu.map(x => opt(x.s, x.s, x.s === it.s)).join('')}</select></label>
-      ${rows.length > 1 ? `<button class="btn soft" data-sadel="${i}" aria-label="Убрать салат" style="width:auto;min-height:0;padding:10px 12px;color:var(--danger)">✕</button>` : '<span></span>'}
-      <div class="two" style="grid-column:1 / -1"><label style="margin:0">Фасовка<select data-saf="${i}"${m ? '' : ' disabled'}>${opt('', m ? 'Выбери' : 'Сначала салат', !it.f)}${packs.map(f => opt(f, f + ' · ' + shtMoney(m.p[f]), f === it.f)).join('')}</select></label>
-        <label style="margin:0">Сколько<input data-saq="${i}" inputmode="decimal" value="${esc(it.q)}" placeholder="1"></label></div></div>`;
+    const kg = s => { const p = salPrice(s, SAL_PACK); return p ? s + ' · ' + shtMoney(p) + ' за кг' : s; };
+    const known = !it.s || menu.some(x => x.s === it.s);
+    const old = it.s && it.f && it.f !== SAL_PACK ? `<p class="sub" style="grid-column:1 / -1;margin:0">Старый заказ: фасовка «${esc(it.f)}», количество — штук. Поменяешь салат — станет 1 кг</p>` : '';
+    return `<div class="sal-it" style="display:grid;grid-template-columns:minmax(0,1fr) 84px${rows.length > 1 ? ' auto' : ''};gap:6px;align-items:end;margin-top:${i ? 10 : 0}px">
+      <label style="margin:0;min-width:0">Салат ${rows.length > 1 ? i + 1 : ''}<select data-sas="${i}">${opt('', 'Выбери салат', !it.s)}${known ? '' : opt(it.s, it.s, true)}${menu.map(x => opt(x.s, kg(x.s), x.s === it.s)).join('')}</select></label>
+      <label style="margin:0">${it.f && it.f !== SAL_PACK ? 'Сколько' : 'Сколько, кг'}<input data-saq="${i}" inputmode="decimal" value="${esc(it.q)}" placeholder="1"></label>
+      ${rows.length > 1 ? `<button class="btn soft" data-sadel="${i}" aria-label="Убрать салат" style="width:auto;min-height:0;padding:10px 12px;color:var(--danger)">✕</button>` : ''}${old}</div>`;
   }).join('') + (rows.length < max ? `<button class="btn soft" id="saMore" style="margin-top:10px">＋ ещё салат</button>` : `<p class="sub" style="margin:8px 0 0">В одном заказе — до ${max} салатов. Остальное внеси вторым заказом</p>`) +
     `<p class="sub" id="saSum" style="margin:8px 0 0">${salFormSum() ? 'Сумма заказа: <b>' + shtMoney(salFormSum()) + '</b>' : ''}</p>`;
 }
@@ -59,8 +64,8 @@ function salCheckForm(f) {
   let n = 0;
   for (let i = 0; i < f.items.length; i++) {
     const it = f.items[i], qs = String(it.q || '').trim();
-    if (!it.s && !it.f && !qs) continue;
-    if (!it.s || !it.f || !qs) return 'Салат ' + (i + 1) + ': выбери салат, фасовку и количество';
+    if (!it.s && !qs) continue;
+    if (!it.s || !qs) return 'Салат ' + (i + 1) + ': выбери салат и сколько кг';
     if (!(salNum(qs) > 0)) return 'Салат ' + (i + 1) + ': сколько? (больше нуля)';
     n++;
   }
@@ -104,7 +109,7 @@ Object.assign(views, {
     const days = d.totals.map(t => {
       const list = d.items.filter(o => o.date === t.date);
       const cook = t.cook.length ? `<div style="background:var(--cream);border-radius:12px;padding:10px 12px;margin:8px 0 4px"><b style="font-size:14px">Готовить</b>
-        ${t.cook.map(c => `<div style="display:flex;justify-content:space-between;gap:8px;font-size:14px;margin-top:4px"><span>${esc(c.k)}</span><b>× ${salQ(c.q)}</b></div>`).join('')}</div>` : '';
+        ${t.cook.map(c => `<div style="display:flex;justify-content:space-between;gap:8px;font-size:14px;margin-top:4px"><span>${esc(c.k)}</span><b>${salCookQ(c)}</b></div>`).join('')}</div>` : '';
       return card(`<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h2 style="margin:0">${esc(shtDay(t.date))}</h2><span class="pill">${t.n} ${salWord(t.n)}</span></div>
         <p class="sub">${t.dl ? `доставка ${t.dl}` : ''}${t.dl && t.pk ? ' · ' : ''}${t.pk ? `самовывоз ${t.pk}` : ''}</p>${cook}${list.map(salRow).join('')}`);
     }).join('');
@@ -126,15 +131,13 @@ Object.assign(binds, {
     const sumView = () => { const s = g('saSum'), x = salFormSum(); if (s) s.innerHTML = x ? 'Сумма заказа: <b>' + shtMoney(x) + '</b>' : ''; };
     const itemsBind = () => {
       document.querySelectorAll('[data-sas]').forEach(el => el.onchange = () => {
-        keep(); const it = salF.items[+el.dataset.sas]; it.s = el.value;
-        const m = (salData.menu || []).find(x => x.s === it.s), packs = m ? Object.keys(m.p) : [];
-        if (!packs.includes(it.f)) it.f = packs.length === 1 ? packs[0] : '';   // одна фасовка — выбираем сами
+        keep(); const it = salF.items[+el.dataset.sas];
+        if (it.s !== el.value) { it.s = el.value; it.f = SAL_PACK; }   // фасовка одна — 1 кг
         g('saItems').innerHTML = salItemsHtml(); itemsBind();
       });
-      document.querySelectorAll('[data-saf]').forEach(el => el.onchange = () => { salF.items[+el.dataset.saf].f = el.value; sumView(); });
       document.querySelectorAll('[data-saq]').forEach(el => el.oninput = () => { salF.items[+el.dataset.saq].q = el.value; sumView(); });
       document.querySelectorAll('[data-sadel]').forEach(b => b.onclick = () => { keep(); salF.items.splice(+b.dataset.sadel, 1); g('saItems').innerHTML = salItemsHtml(); itemsBind(); });
-      const more = g('saMore'); if (more) more.onclick = () => { keep(); salF.items.push({ s: '', f: '', q: '1' }); g('saItems').innerHTML = salItemsHtml(); itemsBind(); };
+      const more = g('saMore'); if (more) more.onclick = () => { keep(); salF.items.push({ s: '', f: SAL_PACK, q: '1' }); g('saItems').innerHTML = salItemsHtml(); itemsBind(); };
     };
     const pmBind = () => {
       document.querySelectorAll('[data-sam]').forEach(b => b.onclick = () => {
@@ -169,7 +172,7 @@ Object.assign(binds, {
       const f = salF, bad = salCheckForm(f);
       if (bad) { haptic('error'); return toast(bad); }
       const on = f.pay === 'none' ? [] : shtPms(f.pm), many = on.length > 1;
-      const items = f.items.filter(it => it.s || it.f || String(it.q || '').trim()).map(it => ({ s: it.s, f: it.f, q: salNum(it.q) }));
+      const items = f.items.filter(it => it.s || String(it.q || '').trim()).map(it => ({ s: it.s, f: it.f || SAL_PACK, q: salNum(it.q) }));
       save.disabled = true; save.textContent = 'Сохраняю…';
       try {
         salData = await call(f.id ? 'salEdit' : 'salAdd', Object.assign({}, f, { items: items, pm: on.join(','), pa: many ? Object.fromEntries(on.map(k => [k, toNum(f.pa[k])])) : null }));
@@ -180,7 +183,7 @@ Object.assign(binds, {
       const o = salData.items.find(x => x.id === b.dataset.sed); if (!o) return;
       salF = { id: o.id, name: o.name, phone: o.phone, date: o.date, time: o.time, items: (o.items || []).map(it => ({ s: it.s, f: it.f, q: salQ(it.q) })), how: o.how, addr: o.addr || '', pay: o.pay, pm: o.pm || '',
         pa: Object.fromEntries(Object.entries(o.pa || {}).map(e => [e[0], String(e[1])])), paid: o.paid ? String(o.paid) : '', noteO: o.noteO || '', note: o.note || '' };
-      if (!salF.items.length) salF.items = [{ s: '', f: '', q: '1' }];
+      if (!salF.items.length) salF.items = [{ s: '', f: SAL_PACK, q: '1' }];
       render().then(() => { const bx = g('saBox'); if (bx) bx.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
     });
     document.querySelectorAll('[data-sax]').forEach(b => b.onclick = async () => {
