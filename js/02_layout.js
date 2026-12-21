@@ -253,6 +253,7 @@ function netBanner() {   // пропал интернет — плашка св�
 
 render.seq = 0;
 async function render() {
+  frzBar();   // бот на паузе — полоска сверху (14_mgmt.js)
   const tl0 = tabsList(), op = tabsOpen();   // вкладку закрыли (замок или её нет) — на первую доступную
   if (op.length && (isPin(tab) || TAB_ALL.some(x => x[0] === tab)) && !op.some(x => x[0] === tab)) tab = op[0][0];
   const my = ++render.seq;

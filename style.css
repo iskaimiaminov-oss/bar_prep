@@ -528,10 +528,28 @@
 .mgrow.off .mgtime,.mgrow.off .mgtxt{opacity:.45}
 .mgsw{position:relative;flex:0 0 46px;height:28px}
 .mgsw input{position:absolute;opacity:0;inset:0;width:100%;height:100%;margin:0;cursor:pointer;z-index:1}
-.mgsw i{position:absolute;inset:0;border-radius:999px;background:var(--line);transition:.2s}
-.mgsw i::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:.2s}
+.mgsw i{position:absolute;inset:0;border-radius:999px;background:var(--line);transition:background-color var(--sw-dur) var(--sw-ease)}
+.mgsw i::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:999px;background:#fff;box-shadow:0 2px 4px rgba(0,0,0,.18),0 0 1px rgba(0,0,0,.2);transform-origin:left center;transition:transform var(--sw-dur) var(--sw-ease)}
 .mgsw input:checked+i{background:var(--forest)}
 .mgsw input:checked+i::after{transform:translateX(18px)}
+/* как на айфоне: зажал — кружок вытягивается в сторону хода */
+.mgsw input:active:not(:disabled)+i::after{transform:scaleX(1.27)}
+.mgsw input:checked+i::after{transform-origin:right center}
+.mgsw input:checked:active:not(:disabled)+i::after{transform:translateX(18px) scaleX(1.27)}
+.mgsw.big{flex:0 0 58px;height:34px}
+.mgsw.big i::after{width:28px;height:28px}
+.mgsw.big input:checked+i::after{transform:translateX(24px)}
+.mgsw.big input:checked:active:not(:disabled)+i::after{transform:translateX(24px) scaleX(1.25)}
+.mgsw input:disabled{cursor:default}
+.frzcard{display:flex;align-items:center;gap:12px;padding:14px 16px;margin:0 0 12px;border-radius:18px;background:var(--card,#fff);border:1px solid var(--line);transition:background-color var(--sw-dur) var(--sw-ease),opacity var(--sw-dur)}
+.frzcard .mgtxt{flex:1;min-width:0}
+.frzcard.off{background:color-mix(in srgb,var(--line) 35%,transparent)}
+.frzcard.busy .mgsw i::after{animation:frzPulse 1s ease-in-out infinite}
+@keyframes frzPulse{50%{opacity:.55}}
+#frzbar{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 8px);transform:translateX(-50%);z-index:50;padding:7px 14px;border-radius:999px;background:var(--forest);color:#fff;font-size:13px;box-shadow:0 4px 14px rgba(0,0,0,.18);animation:frzIn .32s cubic-bezier(.22,1,.36,1);pointer-events:none}
+@keyframes frzIn{from{opacity:0;transform:translate(-50%,-8px)}}
+:root{--sw-dur:240ms;--sw-ease:cubic-bezier(.34,1.3,.64,1)}
+@media (prefers-reduced-motion:reduce){.mgsw i,.mgsw i::after,.frzcard{transition:none}.frzcard.busy .mgsw i::after,#frzbar{animation:none}}
 .mgvars{margin-top:8px}
 .mgvars .chip{font-size:13px;padding:5px 10px}
 .mgnote{background:var(--cream);border-radius:12px;padding:10px 12px;font-size:13.5px;line-height:1.4;margin:10px 0}

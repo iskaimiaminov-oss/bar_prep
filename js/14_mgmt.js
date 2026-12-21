@@ -9,7 +9,7 @@ const BM_WHO = [['all', 'Всем'], ['shift', 'Кто на смене'], ['ids'
 
 Object.assign(views, {
   async mgmt() {
-    const subs = `<div class="mgsubs">${MG_SUBS.map(([k, l]) => `<button class="mgsub ${k === mgSub ? 'on' : ''}" data-mgsub="${k}">${l}</button>`).join('')}</div>`;
+    const subs = frzCard() + `<div class="mgsubs">${MG_SUBS.map(([k, l]) => `<button class="mgsub ${k === mgSub ? 'on' : ''}" data-mgsub="${k}">${l}</button>`).join('')}</div>`;
     if (mgSub === 'msgs') { bmD = bmD || await call('bmList'); return subs + (bmEd ? bmEdView() : bmListView()); }
     if (mgSub === 'ppl') { acD = acD || await call('acList'); return subs + (acEd ? acEdView() : acListView()); }
     if (mgSub === 'tabs') { toD = toD || await call('toList'); return subs + toView(); }
@@ -119,6 +119,7 @@ function bmPayload() {
 Object.assign(binds, {
   mgmt() {
     const $ = id => document.getElementById(id);
+    frzBind();
     document.querySelectorAll('[data-mgsub]').forEach(b => b.onclick = () => { if (mgSub === b.dataset.mgsub) return; mgSub = b.dataset.mgsub; flD = null; atD = null; clEd = null; bmEd = null; acEd = null; acD = null; grCfgD = null; grCfgP = null; grCfgNeed = null; mlD = null; mlF = ''; mlMore = 0; toD = null; render(); });
     if (mgSub === 'ppl' && acD) return acBind();
     if (mgSub === 'tabs' && toD) return toBind();
@@ -363,4 +364,38 @@ function clBind() {
     try { const r = await call('mgChecklist', { items: clEd }); me.checklist = r.checklist; clEd = null; if (cfg) cfg.checklist = r.checklist; mlD = null; toast('Чек-лист сохранён ✅'); haptic('success'); render(); }
     catch (err) { toast(err.message); e.target.disabled = false; }
   };
+}
+
+// ---- Тумблер «Бот работает» (только главный админ, me.canFreeze). Бот: botFreeze / botUnfreeze в 26_freeze.gs ----
+let frzBusy = false;
+const frzWhen = ts => new Date(ts).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).replace(',', ',');
+function frzCard() {
+  if (!me || !me.canFreeze) return '';
+  const off = !!me.frozen;
+  const sub = frzBusy ? (off ? 'собираю отчёт за время паузы…' : 'останавливаю…') : off ? 'на паузе с ' + frzWhen(me.frozen) + ' · у команды только просмотр' : 'напоминания и рассылки идут по расписанию';
+  return `<div class="frzcard ${off ? 'off' : ''} ${frzBusy ? 'busy' : ''}"><div class="mgtxt"><b>${off ? '😴 Бот на паузе' : '🤖 Бот работает'}</b><span>${sub}</span></div>
+    <label class="mgsw big" id="frzSw"><input type="checkbox" ${off ? '' : 'checked'} ${frzBusy ? 'disabled' : ''} aria-label="Бот работает"><i></i></label></div>`;
+}
+function frzBind() {
+  const l = document.getElementById('frzSw'); if (!l) return;
+  const inp = l.querySelector('input');
+  inp.onchange = async () => {
+    const on = inp.checked;
+    if (!on && !(await confirmBox('Заморозить бота? Он перестанет слать напоминания и рассылки, а у команды приложение будет только на просмотр.'))) { inp.checked = true; return; }
+    try { tg.HapticFeedback.impactOccurred('medium'); } catch (e) {}
+    frzBusy = true; frzRe();
+    try {
+      const r = await call(on ? 'botUnfreeze' : 'botFreeze');
+      me.frozen = r.frozen ? r.at : 0; haptic('success');
+      toast(r.msg || (r.frozen ? 'Бот на паузе 😴' : 'Бот снова работает ▶️'));
+    } catch (e) { toast(e.message); haptic('error'); }
+    frzBusy = false; frzRe(); frzBar();
+  };
+}
+function frzRe() { const c = document.querySelector('.frzcard'); if (!c) return; c.outerHTML = frzCard(); frzBind(); }
+function frzBar() {
+  let b = document.getElementById('frzbar');
+  const show = !!(me && me.frozen && !me.canFreeze);
+  if (!show) { if (b) b.remove(); return; }
+  if (!b) { b = document.createElement('div'); b.id = 'frzbar'; b.textContent = '😴 Бот на паузе — сейчас только просмотр'; document.body.appendChild(b); }
 }
