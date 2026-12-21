@@ -7,6 +7,10 @@
     --muted:#667A5B; --line:rgba(10,51,32,.10);
     --warm:#C2652B; --warm-soft:#F8E6D6; --ok:#3F7A3A; --ok-soft:#E1EED7; --danger:#B4412F;
     --r:18px; --focus:#FFFFFF;
+    /* движение (с 21.12, скилл ux-motion): одни скорости и кривые на всё приложение */
+    --dur-instant:80ms; --dur-fast:150ms; --dur-base:220ms; --dur-slow:320ms; --dur-out:180ms;
+    --ease-out:cubic-bezier(.22,1,.36,1); --ease-in:cubic-bezier(.55,0,1,.45); --ease-in-out:cubic-bezier(.65,0,.35,1);
+    --ease-spring:cubic-bezier(.34,1.3,.64,1); --stagger:35ms;
     --bar:#0A3320; --bar-ink:#F2F5CF;
     --sab:max(env(safe-area-inset-bottom),var(--tg-safe-area-inset-bottom,0px));   /* полоса жестов iPhone */
     --navh:calc(66px + max(12px,var(--sab)) + 8px);   /* сколько места снизу занимает панель вкладок */
@@ -47,7 +51,7 @@
   .help details:last-child{border-bottom:0}
   .help summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:10px;padding:13px 0;font-weight:600;font-size:16px}
   .help summary::-webkit-details-marker{display:none}
-  .help summary::after{content:"›";margin-left:auto;font-size:22px;color:var(--muted);transition:transform .2s}
+  .help summary::after{content:"›";margin-left:auto;font-size:22px;color:var(--muted);transition:transform var(--dur-base) var(--ease-out)}
   .help details[open] summary::after{transform:rotate(90deg)}
   .help summary .ic{width:30px;text-align:center;font-size:18px}
   .help ul{margin:0 0 12px;padding-left:20px}
@@ -60,7 +64,7 @@
   .grcfrom input:focus{border-color:var(--olive);background:var(--focus)}
   .grcfrom .btn{width:auto;flex:0 0 auto;margin:0;padding:12px 18px}
   /* ---------- нижняя панель вкладок (с 30.11) ---------- */
-  #tabbar{position:fixed;left:10px;right:10px;bottom:max(12px,var(--sab));z-index:10;display:none;background:var(--bar);border-radius:999px;padding:6px;box-shadow:0 10px 30px rgba(10,51,32,.30);transition:transform .32s cubic-bezier(.3,.9,.4,1),opacity .2s}
+  #tabbar{position:fixed;left:10px;right:10px;bottom:max(12px,var(--sab));z-index:10;display:none;background:var(--bar);border-radius:999px;padding:6px;box-shadow:0 10px 30px rgba(10,51,32,.30);transition:transform var(--dur-slow) var(--ease-out),opacity var(--dur-base)}
   body.hasbar #tabbar{display:block}
   body.kb #tabbar{transform:translateY(calc(100% + 40px));opacity:0;pointer-events:none}   /* клавиатура открыта — панель прячется */
   body.bardown #tabbar{transform:translateY(calc(100% + max(12px,var(--sab)) + 10px));opacity:0;pointer-events:none}   /* листаешь вниз — уезжает, вверх — возвращается */
@@ -70,8 +74,8 @@
   #tabbar .tabs.fl{-webkit-mask-image:linear-gradient(90deg,transparent,#000 26px);mask-image:linear-gradient(90deg,transparent,#000 26px)}
   #tabbar .tabs.fl.fr{-webkit-mask-image:linear-gradient(90deg,transparent,#000 26px,#000 calc(100% - 26px),transparent);mask-image:linear-gradient(90deg,transparent,#000 26px,#000 calc(100% - 26px),transparent)}
   .tab{flex:1 0 auto;min-width:64px;height:54px;border:0;background:none;padding:0 9px;border-radius:999px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;position:relative;z-index:1;
-    font-size:11px;font-weight:600;letter-spacing:.01em;color:var(--bar-ink);opacity:.62;cursor:pointer;white-space:nowrap;transition:opacity .25s,color .25s,transform .15s}
-  .tab svg{width:23px;height:23px;flex:0 0 auto;transition:transform .35s cubic-bezier(.3,1.4,.5,1)}
+    font-size:11px;font-weight:600;letter-spacing:.01em;color:var(--bar-ink);opacity:.62;cursor:pointer;white-space:nowrap;transition:opacity var(--dur-base),color var(--dur-base),transform var(--dur-fast) var(--ease-out)}
+  .tab svg{width:23px;height:23px;flex:0 0 auto;transition:transform var(--dur-slow) var(--ease-spring)}
   .tab.on{color:#0A3320;opacity:1}
   .tab.on svg{transform:translateY(-1px) scale(1.06)}
   .tab:active{transform:scale(.92)}
@@ -84,7 +88,7 @@
   .tab.nope{animation:tabNope .38s ease}
   @keyframes tabNope{20%{transform:translateX(-4px)}40%{transform:translateX(4px)}60%{transform:translateX(-3px)}80%{transform:translateX(2px)}}
   .tab-ind{position:absolute;top:0;left:0;height:54px;width:0;border-radius:999px;background:var(--olive);z-index:0;pointer-events:none;
-    box-shadow:inset 0 1px 0 rgba(255,255,255,.25);transition:transform .42s cubic-bezier(.32,1.25,.5,1),width .42s cubic-bezier(.32,1.25,.5,1),opacity .2s}
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.25);transition:transform var(--dur-slow) var(--ease-spring),width var(--dur-slow) var(--ease-spring),opacity var(--dur-base)}
   .tab{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
   .tabs.drag{scroll-behavior:auto}
   .tabs.drag .tab-ind{opacity:0!important}
@@ -93,12 +97,12 @@
   .tab.lift.on{background:var(--olive);color:#0A3320}
 
   /* ---------- переходы и отклик ---------- */
-  button{transition:transform .12s ease}
+  button{transition:transform var(--dur-fast) var(--ease-out)}
   button:not(.tab):not(:disabled):active{transform:scale(.97)}
   /* анимируем содержимое, а не сам main: иначе прибитая к низу кнопка (.dock) на время анимации «отрывается» */
-  main.in-r>:not(.dock){animation:inR .3s cubic-bezier(.2,.8,.3,1)}
-  main.in-l>:not(.dock){animation:inL .3s cubic-bezier(.2,.8,.3,1)}
-  main.in-up>:not(.dock){animation:inUp .3s cubic-bezier(.2,.8,.3,1)}
+  main.in-r>:not(.dock){animation:inR var(--dur-slow) var(--ease-out)}
+  main.in-l>:not(.dock){animation:inL var(--dur-slow) var(--ease-out)}
+  main.in-up>:not(.dock){animation:inUp var(--dur-slow) var(--ease-out)}
   @keyframes inR{from{opacity:0;transform:translateX(22px)}}
   @keyframes inL{from{opacity:0;transform:translateX(-22px)}}
   @keyframes inUp{from{opacity:0;transform:translateY(14px)}}
@@ -195,7 +199,7 @@
   .pname span{font-size:13px;color:var(--muted)}
   .tag{display:none;margin-left:6px;font-size:11px;font-weight:600;color:var(--warm);background:var(--warm-soft);padding:2px 7px;border-radius:999px;vertical-align:1px}
   .prow.low .tag{display:inline-block}
-  .field{display:flex;align-items:center;background:var(--cream);border-radius:12px;padding:0 10px 0 4px;border:1.5px solid transparent;transition:.15s}
+  .field{display:flex;align-items:center;background:var(--cream);border-radius:12px;padding:0 10px 0 4px;border:1.5px solid transparent;transition:var(--dur-fast) var(--ease-out)}
   .field:focus-within{border-color:var(--olive);background:var(--focus)}
   .prow.low .field{background:var(--warm-soft)}
   .field input{width:64px;border:0;background:none;padding:10px 4px 10px 8px;text-align:right;font-size:17px;font-weight:500;outline:none}
@@ -220,7 +224,7 @@
   .empty h2{margin:0 0 6px}
 
   /* ---------- кнопки ---------- */
-  .btn{display:block;width:100%;border:0;border-radius:14px;padding:15px;font-size:16px;font-weight:600;cursor:pointer;background:var(--forest);color:var(--cream);margin-top:14px;transition:transform .1s,opacity .2s}
+  .btn{display:block;width:100%;border:0;border-radius:14px;padding:15px;font-size:16px;font-weight:600;cursor:pointer;background:var(--forest);color:var(--cream);margin-top:14px;transition:transform var(--dur-fast) var(--ease-out),opacity var(--dur-base)}
   .btn:active{transform:scale(.98)}
   .btn:disabled{opacity:.5}
   .btn.locked{opacity:.6;font-size:15px}
@@ -229,7 +233,7 @@
   .dock{position:fixed;left:0;right:0;bottom:0;padding:12px 12px calc(12px + env(safe-area-inset-bottom));background:linear-gradient(transparent,var(--paper) 30%);z-index:6}
   .dock .btn{margin:0;box-shadow:0 8px 24px rgba(10,51,32,.25)}
   body.hasbar:not(.kb):not(.bardown) .dock{bottom:calc(var(--navh) - 12px);padding-bottom:12px;background:none}   /* кнопка экрана — над панелью вкладок */
-  body.hasbar .dock{transition:bottom .32s cubic-bezier(.3,.9,.4,1),padding-bottom .32s cubic-bezier(.3,.9,.4,1)}   /* панель спряталась при прокрутке — кнопка опускается к низу */
+  body.hasbar .dock{transition:bottom var(--dur-slow) var(--ease-out),padding-bottom var(--dur-slow) var(--ease-out)}   /* панель спряталась при прокрутке — кнопка опускается к низу */
 
   .check{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--line);cursor:pointer}
   .check:last-child{border-bottom:0}
@@ -245,7 +249,7 @@
   .reg .rt li{margin:0 0 4px 18px}
   .reg mark{background:var(--warm-soft);color:inherit;border-radius:4px;padding:0 2px}
   .skd{display:block;color:var(--muted);font-size:13px;font-weight:400;margin-top:2px}
-  .box{width:28px;height:28px;border-radius:9px;border:2px solid var(--olive);display:grid;place-items:center;flex:0 0 auto;color:transparent;font-weight:700;transition:.15s}
+  .box{width:28px;height:28px;border-radius:9px;border:2px solid var(--olive);display:grid;place-items:center;flex:0 0 auto;color:transparent;font-weight:700;transition:var(--dur-fast) var(--ease-out)}
   .check.on .box{background:var(--forest);border-color:var(--forest);color:var(--cream)}
   .check.made{cursor:default}
   .check.made .box{background:var(--olive);border-color:var(--olive);color:var(--forest)}
@@ -261,7 +265,7 @@
   details.card>summary::-webkit-details-marker{display:none}
   details.card>summary .pname h2{margin:0}
   details.card>summary .pname .sub{margin:2px 0 0}
-  details.card>summary::after{content:"›";font-size:24px;line-height:1;color:var(--muted);transition:transform .2s}
+  details.card>summary::after{content:"›";font-size:24px;line-height:1;color:var(--muted);transition:transform var(--dur-base) var(--ease-out)}
   details.card[open]>summary::after{transform:rotate(90deg)}
   details.card[open]>summary{margin-bottom:4px}
   .dock.hide{display:none}
@@ -314,13 +318,16 @@
   .tkbtn{border:0;background:var(--olive-soft);color:var(--forest);border-radius:10px;padding:7px 10px;font-size:13px;font-weight:600;cursor:pointer;flex:0 0 auto}
   .tkrow{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--line);cursor:pointer}
   .tkrow:last-child{border-bottom:0}
-  .sheet-bg{position:fixed;inset:0;background:rgba(10,51,32,.45);z-index:20;display:flex;align-items:flex-end;animation:fade .2s}
-  .sheet{background:var(--paper);width:100%;max-height:92vh;overflow-y:auto;border-radius:24px 24px 0 0;padding:8px 16px calc(20px + env(safe-area-inset-bottom));animation:up .25s ease-out}
+  .sheet-bg{position:fixed;inset:0;background:rgba(10,51,32,.45);z-index:20;display:flex;align-items:flex-end;animation:fade var(--dur-slow) var(--ease-out)}
+  .sheet{background:var(--paper);width:100%;max-height:92vh;overflow-y:auto;border-radius:24px 24px 0 0;padding:8px 16px calc(20px + env(safe-area-inset-bottom));animation:up var(--dur-slow) var(--ease-out)}
   .grab{width:40px;height:5px;border-radius:9px;background:var(--line);margin:6px auto 12px}
   .grab{position:relative}
   .grab::before{content:"";position:absolute;inset:-16px -80px}
   .sheet{overscroll-behavior:contain}
-  @keyframes up{from{transform:translateY(40px);opacity:.4}}
+  @keyframes up{from{transform:translateY(48px);opacity:.4}}
+  /* закрытие окна: тень гаснет, окно уезжает вниз — быстрее, чем открывалось */
+  .sheet-bg.out{opacity:0;transition:opacity var(--dur-out) var(--ease-in);pointer-events:none}
+  .sheet-bg.out .sheet{transform:translateY(48px);transition:transform var(--dur-out) var(--ease-in)}
   @keyframes fade{from{opacity:0}}
   .sheet h2{margin:0;font-size:22px}
   .amount{display:flex;align-items:center;gap:10px;background:var(--forest);color:var(--cream);border-radius:16px;padding:12px 14px;margin:12px 0}
@@ -451,7 +458,7 @@
   .grid3.nd7 input::placeholder{opacity:.4}
   .x{border:0;background:var(--warm-soft);color:var(--danger);width:40px;height:40px;border-radius:10px;font-size:20px;cursor:pointer;flex:0 0 auto}
   .chips{display:flex;flex-wrap:wrap;gap:8px}
-  .chip{border:1.5px solid var(--line);background:var(--card);border-radius:999px;padding:8px 14px;font-size:15px;cursor:pointer;transition:.15s}
+  .chip{border:1.5px solid var(--line);background:var(--card);border-radius:999px;padding:8px 14px;font-size:15px;cursor:pointer;transition:var(--dur-fast) var(--ease-out)}
   .chip.on{background:var(--forest);border-color:var(--forest);color:var(--cream)}
   .chip.on::before{content:"✓ "}
   .grchips .chip.on::before{content:none}
@@ -512,7 +519,7 @@
   #pull.ready::after{color:var(--forest)}
   #pull.spin{animation:pspin .8s linear infinite}
   @keyframes pspin{from{transform:translate(-50%,40px) rotate(0)}to{transform:translate(-50%,40px) rotate(360deg)}}
-  #toast{position:fixed;left:16px;right:16px;bottom:calc(var(--navh) + 12px);background:var(--forest);color:var(--cream);padding:13px 16px;border-radius:14px;opacity:0;transform:translateY(16px);transition:.25s;pointer-events:none;z-index:9;text-align:center;font-weight:500}
+  #toast{position:fixed;left:16px;right:16px;bottom:calc(var(--navh) + 12px);background:var(--forest);color:var(--cream);padding:13px 16px;border-radius:14px;opacity:0;transform:translateY(16px);transition:opacity var(--dur-base) var(--ease-out),transform var(--dur-base) var(--ease-out);pointer-events:none;z-index:9;text-align:center;font-weight:500}
   #toast.show{opacity:1;transform:none}
 /* ===== Управление (js/14_mgmt.js) ===== */
 .mgsubs{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
@@ -546,9 +553,9 @@
 .frzcard.off{background:color-mix(in srgb,var(--line) 35%,transparent)}
 .frzcard.busy .mgsw i::after{animation:frzPulse 1s ease-in-out infinite}
 @keyframes frzPulse{50%{opacity:.55}}
-#frzbar{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 8px);transform:translateX(-50%);z-index:50;padding:7px 14px;border-radius:999px;background:var(--forest);color:#fff;font-size:13px;box-shadow:0 4px 14px rgba(0,0,0,.18);animation:frzIn .32s cubic-bezier(.22,1,.36,1);pointer-events:none}
+#frzbar{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 8px);transform:translateX(-50%);z-index:50;padding:7px 14px;border-radius:999px;background:var(--forest);color:#fff;font-size:13px;box-shadow:0 4px 14px rgba(0,0,0,.18);animation:frzIn var(--dur-slow) var(--ease-out);pointer-events:none}
 @keyframes frzIn{from{opacity:0;transform:translate(-50%,-8px)}}
-:root{--sw-dur:240ms;--sw-ease:cubic-bezier(.34,1.3,.64,1)}
+:root{--sw-dur:var(--dur-base);--sw-ease:var(--ease-spring)}   /* переключатель — из общих токенов движения */
 @media (prefers-reduced-motion:reduce){.mgsw i,.mgsw i::after,.frzcard{transition:none}.frzcard.busy .mgsw i::after,#frzbar{animation:none}}
 .mgvars{margin-top:8px}
 .mgvars .chip{font-size:13px;padding:5px 10px}
@@ -681,3 +688,24 @@
 .btn.cffbtn{width:auto;margin:0;padding:9px 12px;font-size:14px;white-space:nowrap;flex:none}
 .cflbl{margin:14px 0 0;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--forest-2);opacity:.75;font-weight:700}
 .cfseg{margin-top:6px!important}.cfseg button{font-size:14px;padding:9px 2px}
+
+/* ---------- движение, 21.12 (скилл ux-motion) ---------- */
+/* очередь: при открытии вкладки первые строки списка появляются друг за другом */
+.stg{animation:stgIn var(--dur-base) var(--ease-out) both;animation-delay:calc(var(--i,0) * var(--stagger))}
+@keyframes stgIn{from{opacity:0;transform:translateY(8px)}}
+/* цифра на кнопке вкладки поменялась — один раз подпрыгивает */
+.tab .tabcount.bump{animation:tcBump var(--dur-slow) var(--ease-spring)}
+@keyframes tcBump{0%{transform:scale(1)}35%{transform:scale(1.35) translateY(-2px)}100%{transform:scale(1)}}
+/* закрытие смены: луна мягко «впрыгивает», вокруг галочки один всплеск точек */
+.closedok .icon{animation:moonIn 520ms var(--ease-spring) both}
+@keyframes moonIn{from{opacity:0;transform:scale(.6) translateY(6px)}}
+.cfti{position:fixed;left:50%;top:42%;z-index:69;width:8px;height:8px;margin:-4px 0 0 -4px;border-radius:50%;pointer-events:none;
+  animation:cftiFly 900ms var(--ease-out) forwards}
+.cfti.sq{border-radius:2px}
+@keyframes cftiFly{0%{opacity:0;transform:translate(0,0) scale(.4)}15%{opacity:1}
+  100%{opacity:0;transform:translate(var(--x),var(--y)) rotate(var(--r)) scale(1)}}
+@media (prefers-reduced-motion:reduce){
+  .stg,.tab .tabcount.bump,.closedok .icon{animation:none!important}
+  .cfti{display:none}
+  .sheet-bg.out .sheet{transform:none}
+}

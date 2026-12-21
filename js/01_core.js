@@ -146,7 +146,36 @@ function toast(msg) {
   const t = document.getElementById('toast'); t.textContent = msg; t.classList.add('show');
   clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove('show'), 2400);
 }
-function haptic(type) { try { tg.HapticFeedback.notificationOccurred(type); } catch (e) {} }
+function haptic(type) { try { tg.HapticFeedback.notificationOccurred(type); } catch (e) {} if (type === 'error') shakeBad(); }
+// ошибка ввода (с 21.12): поля с красной рамкой коротко трясутся вбок — и при повторном нажатии тоже
+function shakeBad() {
+  if (calm()) return;
+  requestAnimationFrame(() => document.querySelectorAll('.field.bad,.amount.bad,.bdate.bad').forEach((el, i) => {
+    if (i > 5 || !el.animate) return;
+    el.animate([{ transform: 'translateX(0)' }, { transform: 'translateX(-8px)' }, { transform: 'translateX(7px)' }, { transform: 'translateX(-5px)' }, { transform: 'translateX(3px)' }, { transform: 'translateX(0)' }], { duration: 350, easing: 'ease-out' });
+  }));
+}
+// очередь (с 21.12): при открытии вкладки первые 8 строк списка появляются друг за другом
+function stagger(root) {
+  if (calm()) return;
+  [...root.querySelectorAll('.need,.batch,.task,.tkrow')].slice(0, 8).forEach((el, i) => {
+    el.style.setProperty('--i', i); el.classList.add('stg');
+    setTimeout(() => el.classList.remove('stg'), 600);
+  });
+}
+// празднование закрытия смены (с 21.12): один всплеск точек вокруг галочки, цвета бренда
+function confetti() {
+  if (calm()) return;
+  const cols = ['var(--olive)', 'var(--olive-2)', 'var(--cream)', 'var(--forest-2)', 'var(--warm)'];
+  for (let i = 0; i < 16; i++) {
+    const d = document.createElement('i'), a = (i / 16) * Math.PI * 2 + Math.random() * .3, r = 70 + Math.random() * 60;
+    d.className = 'cfti' + (i % 3 ? '' : ' sq'); d.setAttribute('aria-hidden', 'true');
+    d.style.background = i === 7 ? cols[4] : cols[i % 4];
+    d.style.setProperty('--x', Math.cos(a) * r + 'px'); d.style.setProperty('--y', Math.sin(a) * r + 30 + 'px'); d.style.setProperty('--r', (Math.random() * 360 | 0) + 'deg');
+    d.style.animationDelay = 120 + Math.random() * 60 + 'ms';
+    document.body.appendChild(d); setTimeout(() => d.remove(), 1200);
+  }
+}
 function confirmBox(text) { return new Promise(res => { try { tg.showConfirm(text, ok => res(ok)); } catch (e) { res(confirm(text)); } }); }
 const card = html => `<div class="card">${html}</div>`;
 // пустые состояния (с 30.11): в кружке — бледная птица Рассвета, эмодзи — маленьким значком сбоку
@@ -235,7 +264,27 @@ const UNIT = u => { u = String(u || '').toLowerCase().replace('.', '').trim();
   if (/^(г|гр|g)$/.test(u)) return ['m', 1]; if (/^(кг|kg)$/.test(u)) return ['m', 1000];
   return [u, 1]; };
 const conv = (x, from, to) => { const a = UNIT(from), b = UNIT(to); return a[0] === b[0] ? x * a[1] / b[1] : null; };
-function closeSheet() { const el = document.getElementById('sheet'); if (el) el.remove(); }
+// закрыть нижнее окно (с 21.12 — с анимацией): само окно убираем сразу, как раньше (логика не меняется),
+// а на его месте на 0,2 с остаётся «призрак» без id и обработчиков — он и уезжает вниз
+function closeSheet() {
+  const el = document.getElementById('sheet'); if (!el) return;
+  if (!calm() && document.body.contains(el)) {
+    try {
+      const g = el.cloneNode(true), src = el.querySelectorAll('input,textarea,select'), dst = g.querySelectorAll('input,textarea,select');
+      dst.forEach((x, i) => { try { if (x.type === 'checkbox' || x.type === 'radio') x.checked = src[i].checked; else if (x.type !== 'file') x.value = src[i].value; } catch (e) {} });
+      g.querySelectorAll('[id],[name]').forEach(x => { x.removeAttribute('id'); x.removeAttribute('name'); });
+      g.querySelectorAll('*').forEach(x => [...x.attributes].forEach(at => { if (at.name.startsWith('data-')) x.removeAttribute(at.name); }));
+      g.removeAttribute('id'); g.setAttribute('aria-hidden', 'true'); g.inert = true;
+      const sh = el.querySelector('.sheet'), top = sh ? sh.scrollTop : 0;
+      el.replaceWith(g);
+      const gs = g.querySelector('.sheet'); if (gs) { gs.scrollTop = top; gs.style.animation = 'none'; }
+      g.style.animation = 'none'; void g.offsetWidth; g.classList.add('out');
+      setTimeout(() => g.remove(), 260);
+      return;
+    } catch (e) { if (document.body.contains(el)) el.remove(); return; }
+  }
+  el.remove();
+}
 // Нижние окна: потянул вниз за ручку/верх (или когда окно прокручено до самого верха) — окно едет за пальцем.
 // Отпустил дальше четверти высоты или быстро смахнул — закрывается так же, как тап по тёмному фону; иначе возвращается
 (function () {

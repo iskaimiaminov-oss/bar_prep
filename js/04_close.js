@@ -166,7 +166,7 @@ Object.assign(views, {
     const cz = lastResult || (!countReopen && me.closed);
     if (cz) {
       const items = cz.items || [];
-      return card(`<div class="empty" style="padding-bottom:6px"><div class="icon">🌙</div><h2>${(me.checklist || []).length ? 'Смена закрыта, спасибо!' : 'Спасибо, остатки отправлены!'}</h2>${me.closed && me.closed.by ? `<p class="sub">Закрыл(а) ${esc(me.closed.by)}, ${fmtTs(me.closed.at)}</p>` : ''}</div>` +
+      return card(`<div class="empty${lastResult && Date.now() - (window.cdJust || 0) < 4000 ? ' closedok' : ''}" style="padding-bottom:6px"><div class="icon">🌙</div><h2>${(me.checklist || []).length ? 'Смена закрыта, спасибо!' : 'Спасибо, остатки отправлены!'}</h2>${me.closed && me.closed.by ? `<p class="sub">Закрыл(а) ${esc(me.closed.by)}, ${fmtTs(me.closed.at)}</p>` : ''}</div>` +
         (items.length ? `<h3>Завтра нужно сварить</h3>` + items.map(needRow).join('') : `<div class="status"><span class="big">🌿</span>Всего хватает — завтра варить не нужно</div>`) +
         `<button class="btn soft" id="again">Изменить подсчёт</button>`);
     }
@@ -458,7 +458,7 @@ Object.assign(binds, {
       }
       const cashWhy = cashChk && cashChk.res && cashChk.res.short ? { s1: !!cashChk.s1, s2: !!cashChk.s2, note: (cashChk.note || '').trim() } : null, cashFirst = cashChk ? cashChk.first : null;
       btn.disabled = true; btn.textContent = 'Отправляю…';
-      try { const res = await call('count', { values, rq, fq, checks: [...checks], photos: photos.filter(p => p.id).map(p => p.id), force, cash, cashWhy, cashFirst }); if (res && res.same) { btn.disabled = false; return keepClosed(); } lastResult = res; if (res && res.again) setTimeout(() => toast('Изменения отправлены админу и владельцам 📨'), 300); countReopen = false; me.closed = { by: me.name, at: Date.now(), items: lastResult.items || [] }; sentCopy = { day: workDay(), draft: JSON.parse(JSON.stringify(draft)), checks: [...checks], photos: photos.filter(p => p.id).map(p => Object.assign({}, p)) }; saveSent(sentCopy); draft = {}; checks.clear(); photos = []; hist = null; cashChk = null; clearDraft(); me = await call('me'); render(); window.scrollTo(0, 0); okMark(); askExtras(lastResult && lastResult.extra); }
+      try { const res = await call('count', { values, rq, fq, checks: [...checks], photos: photos.filter(p => p.id).map(p => p.id), force, cash, cashWhy, cashFirst }); if (res && res.same) { btn.disabled = false; return keepClosed(); } lastResult = res; if (res && res.again) setTimeout(() => toast('Изменения отправлены админу и владельцам 📨'), 300); countReopen = false; me.closed = { by: me.name, at: Date.now(), items: lastResult.items || [] }; sentCopy = { day: workDay(), draft: JSON.parse(JSON.stringify(draft)), checks: [...checks], photos: photos.filter(p => p.id).map(p => Object.assign({}, p)) }; saveSent(sentCopy); draft = {}; checks.clear(); photos = []; hist = null; cashChk = null; clearDraft(); window.cdJust = Date.now(); me = await call('me'); render(); window.scrollTo(0, 0); okMark(); confetti(); askExtras(lastResult && lastResult.extra); }
       catch (e) { toast(e.message); btn.disabled = false; btn.textContent = cl.length ? '🌙 Закрыть смену' : 'Отправить остатки'; }
     };
   },

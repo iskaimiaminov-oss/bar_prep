@@ -198,10 +198,13 @@ function drawTabbar(tl) {
     return `<button class="tab${lk ? ' lock' : ''}" role="tab" data-tab="${k}"${lk ? ' aria-disabled="true"' : ''}>${tabIco(k)}${lk ? TAB_LK : ''}<span class="tl">${tabLbl(k, l)}</span></button>`; }).join('');
   if (bar.dataset.sig !== html) {   // поменялся набор, порядок или число задач — пересобрать, плашку поставить на прошлое место
     bar.dataset.sig = html;
+    const oldN = {}; bar.querySelectorAll('.tab').forEach(b => { const c = b.querySelector('.tabcount'); oldN[b.dataset.tab] = c ? c.textContent : ''; });   // цифры до пересборки — чтобы подпрыгнула изменившаяся
+    const hadTabs = !!bar.querySelector('.tab');
     bar.innerHTML = '<i class="tab-ind" style="transition:none;opacity:0"></i>' + html;
     const ind = bar.firstChild;
     if (render.indW) { ind.style.opacity = '1'; ind.style.width = render.indW + 'px'; ind.style.transform = `translateX(${render.indX}px)`; }
     void ind.offsetWidth; ind.style.transition = '';
+    if (hadTabs) bar.querySelectorAll('.tab').forEach(b => { const c = b.querySelector('.tabcount'); if (c && oldN[b.dataset.tab] !== undefined && oldN[b.dataset.tab] !== c.textContent) { c.classList.add('bump'); setTimeout(() => c.classList.remove('bump'), 400); } });
   }
   bar.querySelectorAll('.tab').forEach(b => { const on = b.dataset.tab === tab; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); });
   moveInd(!!render.indW);
@@ -281,7 +284,7 @@ async function render() {
   if (my !== render.seq) return;           // пока грузилось, переключили вкладку
   main.innerHTML = body;
   const rb = main.querySelector('[data-retry]'); if (rb) rb.onclick = () => { try { tg.HapticFeedback.impactOccurred('light'); } catch (er) {} render(); };
-  if (dir) { main.classList.add(dir); setTimeout(() => main.classList.remove(dir), 400); }
+  if (dir) { main.classList.add(dir); setTimeout(() => main.classList.remove(dir), 400); stagger(main); }
   (binds[tab] || (() => {}))();
   app.style.minHeight = '';
   if (keep) window.scrollTo(0, y);
