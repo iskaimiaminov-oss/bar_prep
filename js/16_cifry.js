@@ -34,7 +34,7 @@ function cifEnd(key, kind) {
   return e < last ? e : last;
 }
 const cifOpen = () => cifKind !== 'day' && cifEnd(cifCur()) === cifLast() && cifEnd(cifCur()) < (cifKind === 'week' ? addD(cifCur(), 6) : cifMEnd(cifCur()));
-const cifKey = () => cifRep === 'fc' ? 'fc:' + cifFc + ':' + (cifFcD || '') : cifPt + ':' + cifKind + ':' + cifCur();
+const cifKey = () => cifRep === 'order' ? 'order' : cifRep === 'fc' ? 'fc:' + cifFc + ':' + (cifFcD || '') : cifPt + ':' + cifKind + ':' + cifCur();
 // «Прогноз» (только Рассвет): Завтра / Неделя; cifFcD — день, открытый из недели (null — завтра)
 let cifFc = 'day', cifFcD = null;
 const CIF_FCK = [['day', 'Завтра'], ['week', 'Неделя']];
@@ -75,12 +75,12 @@ function cifBindPay() {
   };
 }
 function cifHead() {
-  if (cifPt !== 'rassvet') cifRep = 'sales';   // прогноз — только по кассе Рассвета
-  const fc = cifRep === 'fc';
+  if (cifPt !== 'rassvet' && cifRep === 'fc') cifRep = 'sales';   // прогноз — только по кассе Рассвета (закуп — общий склад бара, на обеих)
+  const fc = cifRep === 'fc', ord = cifRep === 'order';
   return card(`<div class="cfhd"><div class="grow"><h2>📈 Цифры</h2><p class="sub">Данные из iiko — обновляются при каждом открытии</p></div><button class="btn soft cffbtn" id="cfFile">📄 Отчёт файлом</button></div>
     <div class="sgm" style="margin-top:14px" role="tablist" aria-label="Точка">${CIF_PTS.map(([k, l]) => `<button role="tab" aria-selected="${k === cifPt}" class="${k === cifPt ? 'on' : ''}" data-cfpt="${k}">${l}</button>`).join('')}</div>
-    <div class="sgm" style="margin-top:10px"><button class="chip ${fc ? '' : 'on'}" data-cfrep="sales">Продажи</button>${cifPt === 'rassvet' ? `<button class="chip ${fc ? 'on' : ''}" data-cfrep="fc">Прогноз</button>` : ''}</div>
-    ${fc ? `<div class="sgm" style="margin-top:10px">${CIF_FCK.map(([k, l]) => `<button class="${k === cifFc && !(k === 'day' && cifFcD) ? 'on' : ''}" data-cffc="${k}">${l}</button>`).join('')}</div>`
+    <div class="sgm" style="margin-top:10px"><button class="chip ${fc || ord ? '' : 'on'}" data-cfrep="sales">Продажи</button>${cifPt === 'rassvet' ? `<button class="chip ${fc ? 'on' : ''}" data-cfrep="fc">Прогноз</button>` : ''}<button class="chip ${ord ? 'on' : ''}" data-cfrep="order">🛒 Закуп</button></div>
+    ${ord ? '' : fc ? `<div class="sgm" style="margin-top:10px">${CIF_FCK.map(([k, l]) => `<button class="${k === cifFc && !(k === 'day' && cifFcD) ? 'on' : ''}" data-cffc="${k}">${l}</button>`).join('')}</div>`
       : `<div class="sgm" style="margin-top:10px">${CIF_KINDS.map(([k, l]) => `<button class="${k === cifKind ? 'on' : ''}" data-cfkind="${k}">${l}</button>`).join('')}</div>
     ${cifStrip()}`}`);
 }
@@ -269,19 +269,57 @@ function cifNet() {
   return `<div class="card netc">${WIFI.replace('class="wifi"', 'class="wifi off"')}<b>Нет связи с iiko</b>
     <p class="sub">Не получилось достать цифры — попробуй ещё раз</p><button class="btn soft" data-retry>Повторить</button></div>`;
 }
+// «🛒 Закуп» (с 23.12): что заказать на «Склад бар» к ближайшей поставке — по поставщикам (бот cifryOrder → мост order). Только просмотр.
+// Строка: сколько заказать, сколько сейчас, когда кончится («закончилось» — красным). «Без графика поставки» — нет поставщика/графика в накладных,
+// но кончится за 3 дня. «👀 В iiko минус» — свёрнуто, серым: только посмотреть, без тревог (iiko не меняем)
+let cifOrdFresh = false, cifMinusOpen = false;
+const cifDm = d => { if (!d) return ''; const t = new Date(d + 'T12:00:00Z'); return wdS[t.getUTCDay()] + ' ' + d.slice(8) + '.' + d.slice(5, 7); };
+const cifQty = v => String(Math.round((Number(v) || 0) * 100) / 100).replace('.', ',');
+function cifOrdLine(l, need) {
+  const u = l.unit ? ' ' + esc(l.unit) : '';
+  return `<div class="cfol"><div class="cfgh"><b>${esc(l.name)}</b><span class="cfolq">${need ? 'нужно' : 'заказать'} ~${cifQty(need ? l.need : l.order)}${u}</span></div>
+    <p class="cfolm">сейчас ${cifQty(l.now)}${u} · ${l.gone ? '<em class="cfgone">закончилось</em>' : 'кончится ~' + esc(cifDm(l.runOut))}${need && l.supplier ? ' · ' + esc(l.supplier) : ''}</p></div>`;
+}
+function cifOrder(d) {
+  const S = d.suppliers || [], N = d.noSchedule || [], M = d.minus || [];
+  const head = card(`<div class="cfgh"><b>🛒 Закуп · Склад бар</b><button class="btn soft cfolref" id="cfOrdRef">↻ Обновить</button></div>
+    <p class="sub" style="margin-top:4px">Остатки iiko${d.at ? ' на ' + esc(d.at) : ''}, расход — по техкартам и продажам 4 недель. Только посмотреть, заказываешь сам</p>`);
+  const sups = S.map(x => card(`<div class="cfgh"><b>${esc(x.supplier)}</b><span>${x.lines.length}</span></div>
+    <p class="sub" style="margin:2px 0 4px">Поставка ${esc(cifDm(x.next))}${x.after ? ' · следующая ' + esc(cifDm(x.after)) : ''}</p>${x.lines.map(l => cifOrdLine(l)).join('')}`)).join('');
+  const none = N.length ? card(`<div class="cfgh"><b>⚠️ Без графика поставки</b><span>${N.length}</span></div>
+    <p class="sub" style="margin:2px 0 4px">Кончится за 3 дня, а поставщика или его дней в накладных нет</p>${N.map(l => cifOrdLine(l, true)).join('')}`) : '';
+  const empty = !S.length && !N.length ? card(`<p style="margin:0;font-size:16px">✅ Заказывать пока ничего не нужно</p><p class="sub" style="margin-top:4px">До ближайших поставок всего хватает</p>`) : '';
+  const minus = M.length ? `<div class="card cfminus"><button class="cfminbtn" id="cfMinBtn" aria-expanded="${cifMinusOpen}" aria-controls="cfMinList">👀 В iiko минус <span>${d.minusAll || M.length}</span><i>▾</i></button>
+    <div class="cfpaywrap${cifMinusOpen ? ' open' : ''}" id="cfMinList"><div><p class="sub" style="margin:8px 0 2px">Так считает iiko — просто посмотреть, в закуп это уже учтено как «закончилось»</p>
+    ${M.map(m => `<div class="cfit"><span>${esc(m.name)}</span><em>${cifQty(m.amount)}${m.unit ? ' ' + esc(m.unit) : ''}</em></div>`).join('')}${d.minusAll > M.length ? `<p class="sub">…и ещё ${d.minusAll - M.length}</p>` : ''}</div></div></div>` : '';
+  return head + empty + sups + none + minus;
+}
+function cifBindOrder() {
+  const r = document.getElementById('cfOrdRef');
+  if (r) r.onclick = () => { try { tg.HapticFeedback.selectionChanged(); } catch (e) {} delete cifMem.order; cifOrdFresh = true; render(); };
+  const b = document.getElementById('cfMinBtn'); if (!b) return;
+  b.onclick = () => {
+    cifMinusOpen = !cifMinusOpen;
+    try { tg.HapticFeedback.selectionChanged(); } catch (e) {}
+    b.setAttribute('aria-expanded', cifMinusOpen);
+    document.getElementById('cfMinList').classList.toggle('open', cifMinusOpen);
+  };
+}
 // Тело отчёта (без шапки): из памяти или у бота
 async function cifBody() {
   const key = cifKey(), m = cifMem[key];
   let d = m && Date.now() - m.at < 5 * 60e3 ? m.d : null;
-  const fc = cifRep === 'fc';
+  const fc = cifRep === 'fc', ord = cifRep === 'order';
   if (!d) {
-    const [a, q] = !fc ? ['cifrySales', { kind: cifKind, point: cifPt, date: cifEnd(cifCur()) }]
+    const [a, q] = ord ? ['cifryOrder', cifOrdFresh ? { fresh: 1 } : {}] : !fc ? ['cifrySales', { kind: cifKind, point: cifPt, date: cifEnd(cifCur()) }]
       : cifFc === 'week' ? ['cifryWeek', { point: 'rassvet' }] : ['cifryForecast', cifFcD ? { point: 'rassvet', date: cifFcD } : { point: 'rassvet' }];
+    cifOrdFresh = false;
     try { d = await call(a, q); } catch (e) { return cifNet(); }
     if (d && !d.off && !d.net) cifMem[key] = { at: Date.now(), d };
   }
   if (!d || d.off) return cifOff();
   if (d.net) return cifNet();
+  if (ord) return cifOrder(d);
   if (!fc) return cifSales(d);
   if (d.empty) return cifFcEmpty();
   return cifFc === 'week' ? cifFcWeek(d) : cifFcOne(d);
@@ -329,7 +367,7 @@ Object.assign(binds, {
     const fb = document.getElementById('cfFile'); if (fb) fb.onclick = () => cifFileSheet();
     const rb = document.querySelector('#main [data-retry]');
     if (rb) rb.addEventListener('click', () => { delete cifMem[cifKey()]; });
-    cifBindPay();
+    cifBindPay(); cifBindOrder();
     const pick = fn => () => { try { tg.HapticFeedback.selectionChanged(); } catch (e) {} fn(); render(); };
     document.querySelectorAll('[data-cfrep]').forEach(b => b.onclick = b.dataset.cfrep === cifRep ? null : pick(() => { cifRep = b.dataset.cfrep; }));
     document.querySelectorAll('[data-cffc]').forEach(b => b.onclick = pick(() => { cifFc = b.dataset.cffc; cifFcD = null; }));

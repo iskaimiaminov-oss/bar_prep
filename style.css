@@ -633,6 +633,19 @@
 .cfit{display:flex;justify-content:space-between;gap:10px;font-size:14.5px;padding:3px 0}
 .cfit span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .cfit em{font-style:normal;color:var(--muted);font-size:13px;white-space:nowrap}
+/* «🛒 Закуп» (16_cifry.js, cifOrder): строки по поставщикам, «закончилось» красным, «В iiko минус» — свёрнуто и серым */
+.cfol{padding:9px 0;border-top:1px solid var(--line)}
+.cfol .cfgh b{font-size:15px;min-width:0}
+.cfolq{color:var(--forest-2)!important;font-weight:600}
+.cfolm{margin:3px 0 0;font-size:13.5px;color:var(--muted)}
+.cfgone{font-style:normal;color:var(--danger);font-weight:600}
+.cfolref{width:auto;margin:0;padding:6px 12px;font-size:13.5px}
+.cfminus{opacity:.85}
+.cfminbtn{display:inline-flex;align-items:center;gap:8px;border:0;background:transparent;color:var(--muted);padding:2px 0;font:inherit;font-size:14.5px;font-weight:600;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.cfminbtn span{font-size:12.5px;font-weight:700;background:var(--line);color:var(--muted);border-radius:999px;padding:1px 7px}
+.cfminbtn i{font-style:normal;transition:transform .25s ease}
+.cfminbtn[aria-expanded="true"] i{transform:rotate(180deg)}
+.cfminus .cfit span,.cfminus .cfit em{color:var(--muted)}
 /* «Откуда оплаты» под выручкой: раскрывашка с каждым типом оплаты iiko (16_cifry.js, cifPays) */
 .cfpaybtn{display:inline-flex;align-items:center;gap:8px;margin-top:10px;border:0;background:var(--olive-soft);color:var(--forest-2);border-radius:999px;padding:8px 14px;font:inherit;font-size:14.5px;font-weight:600;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .cfpaybtn span{font-size:12.5px;font-weight:700;background:var(--forest);color:var(--cream);border-radius:999px;padding:1px 7px}
