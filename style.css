@@ -493,6 +493,15 @@
   .grcell.vrare{font-size:12px}
   .grcell.no{color:var(--muted)}
   .grcx{color:var(--muted)}
+  .grctimes{margin-top:8px}
+  .grctime{display:flex;align-items:center;gap:8px;padding:10px 0;border-bottom:1px solid var(--line)}
+  .grctime:last-child{border-bottom:0}
+  .grctime .grday b{text-transform:none}
+  .grctime label{display:flex;align-items:center;gap:4px;flex:0 0 auto;margin:0;font-size:13px;color:var(--muted)}
+  .grctime input[type=time]{width:84px;min-height:40px;box-sizing:border-box;border:1.5px solid transparent;background:var(--cream);color:inherit;border-radius:12px;padding:8px 6px;outline:none;font:inherit;font-size:16px;font-variant-numeric:tabular-nums;text-align:center}
+  .grctime input[type=time]:focus{border-color:var(--olive);background:var(--focus)}
+  .grctime input[type=time]::-webkit-calendar-picker-indicator{display:none}
+  #grcTBar[hidden],#grcTDef[hidden]{display:none}
   .grctg{display:flex;gap:10px;align-items:flex-start;padding:8px 0;font-size:15px}
   .grctg input{width:20px;height:20px;flex:0 0 auto;margin-top:1px}
   .grchips .chip.on .grleft{color:inherit}

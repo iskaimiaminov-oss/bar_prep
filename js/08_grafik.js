@@ -98,7 +98,7 @@ Object.assign(views, {
 
 Object.assign(binds, {
   grafik() {
-    const cb = document.getElementById('grCfgBtn'); if (cb) cb.onclick = () => { tab = 'mgmt'; mgSub = 'gr'; bmEd = null; acEd = null; grCfgD = null; grCfgP = null; grCfgNeed = null; render.toTop = true; render(); window.scrollTo(0, 0); };   // настройки живут в «Управлении» (js/14_mgmt.js)
+    const cb = document.getElementById('grCfgBtn'); if (cb) cb.onclick = () => { tab = 'mgmt'; mgSub = 'gr'; bmEd = null; acEd = null; grCfgD = null; grCfgP = null; grCfgNeed = null; grCfgT = null; render.toTop = true; render(); window.scrollTo(0, 0); };   // настройки живут в «Управлении» (js/14_mgmt.js)
     const act = async (btn, action, payload, ok) => {
       if (btn) btn.disabled = true;
       try { const r = await call(action, payload); grD = r; grSel = null; if (r.msg) toast(r.msg); else if (ok) toast(ok); haptic('success'); render(); return r; }
@@ -189,7 +189,7 @@ Object.assign(binds, {
 });
 
 // ===== «Настройки графика»: показываются в «Управление» → «График» (js/14_mgmt.js): режим потока, сколько людей на смене, правила по сотрудникам =====
-let grCfgD = null, grCfgP = null, grCfgNeed = null;
+let grCfgD = null, grCfgP = null, grCfgNeed = null, grCfgT = null, grcTG = 'wk';   // grCfgT — правим «Время смен» (копия), grcTG — какие дни смотрим: wk пн–чт / we пт–вс
 const grcY = { list: 0 };   // где был экран: список сотрудников до входа в карточку
 const grcGo = y => { render.toTop = true; return render().then(() => window.scrollTo(0, y || 0)); };   // перерисовать и вернуть экран на место   // grCfgP — правим сотрудника (копия), grCfgNeed — правим «сколько людей»
 const GRC_LV = { S: 'Старший', P: 'Про', B: 'Бариста', T: 'Стажёр' };
@@ -199,7 +199,13 @@ const GRC_SH = [['M', 'Утро'], ['E', 'Вечер'], ['Mid', 'Середин�
 const grcState = v => typeof v !== 'number' ? 'no' : v === 0 ? 'ok' : v < 10 ? 'less' : v < 30 ? 'rare' : 'vrare';
 const GRC_IC = { ok: 'можно', less: 'реже', rare: 'редко', vrare: 'очень редко', no: 'нельзя' };
 const GRC_NEXT = { ok: 5, less: 20, rare: 40, vrare: null, no: 0 };
-const grcNeedRows = [['mWk', 'Утро, пн–чт'], ['mWe', 'Утро, пт–вс'], ['eWk', 'Вечер, пн–чт', 'плюс стажёр или середина'], ['eWe', 'Вечер, пт–вс'], ['mid', 'Середина 9:00–19:00, пн–вс', '0 — середину не ставить']];
+const grcNeedRows = [['mWk', 'Утро, пн–чт'], ['mWe', 'Утро, пт–вс'], ['eWk', 'Вечер, пн–чт', 'плюс стажёр или середина'], ['eWe', 'Вечер, пт–вс'], ['mid', 'Середина, пн–вс', '0 — середину не ставить']];
+// «Время смен»: общее время для всех; кто работает по своему времени (GR_PREFS в боте) — у тех остаётся своё
+const GRC_TS = [['M', 'Открытие'], ['Mid', 'Середина'], ['E', 'Закрытие']];
+const grcMin = x => { const m = /^(\d{1,2}):(\d{2})/.exec(x || ''); return m ? +m[1] * 60 + +m[2] : null; };
+const grcHm = x => { const v = grcMin(x); return v == null ? '' : String(Math.floor(v / 60)).padStart(2, '0') + ':' + String(v % 60).padStart(2, '0'); };   // 7:30 → 07:30 для поля type=time
+const grcTS = t => ['wk', 'we'].map(g => GRC_TS.map(([c]) => (t[g][c] || []).map(grcHm).join('-')).join(',')).join(';');   // сравнить два набора времени
+const grcTxt = x => x.map(v => grcHm(v).replace(/^0(?=\d:)/, '')).join('–');
 const GRC_NMIN = { mid: 0 }, GRC_NMAX = { mid: 2 };
 const grcDm = s => s ? s.slice(8, 10) + '.' + s.slice(5, 7) : '';
 function grCfgView() {
@@ -231,12 +237,27 @@ function grCfgView() {
     <h3>Режим потока</h3><div class="grcmodes">${c.modes.map(x => `<button class="grcmode ${x.id === c.mode ? 'on' : ''}" data-grcm="${x.id}"><b>${x.id === 'lo' ? '📉' : '📈'} ${esc(x.name)}</b><span>${esc(x.sub)}</span></button>`).join('')}</div>`);
   const nd = grCfgNeed || m.need;
   out += card(`<h2>👥 Сколько людей на смене</h2><p class="sub">Для режима «${esc(m.name)}». У каждого режима свои числа</p>
-    ${grcNeedRows.map(([k, t, sub]) => `<div class="grrow"><div class="grday"><b>${t}</b>${sub ? `<span>${sub}</span>` : ''}</div><button class="grbtn" data-grcn="${k}:-1">−</button><b class="grcn">${nd[k]}</b><button class="grbtn" data-grcn="${k}:1">+</button></div>`).join('')}
+    ${grcNeedRows.map(([k, t, sub]) => `<div class="grrow"><div class="grday"><b>${t}${k === 'mid' && c.times ? ' ' + grcTxt(c.times.wk.Mid) : ''}</b>${sub ? `<span>${sub}</span>` : ''}</div><button class="grbtn" data-grcn="${k}:-1">−</button><b class="grcn">${nd[k]}</b><button class="grbtn" data-grcn="${k}:1">+</button></div>`).join('')}
     ${grCfgNeed ? `<div class="two"><button class="btn" id="grcNSave">Сохранить</button><button class="btn soft" id="grcNNo">Отмена</button></div>` : ''}
     ${!grCfgNeed && ['mWk', 'mWe', 'eWk', 'eWe', 'mid'].some(k => m.need[k] !== m.def[k]) ? `<button class="btn soft" id="grcNDef">Вернуть как было (${m.def.mWk} / ${m.def.mWe} / ${m.def.eWk} / ${m.def.eWe} / середина ${m.def.mid})</button>` : ''}`);
+  if (c.times) out += grcTimesCard(c);
   out += card(`<h2>🧑‍🍳 Сотрудники</h2><p class="sub">Нажми на человека: уровень, с какого числа выходит, какие смены и в какие дни можно</p>
     <div class="grlist2">${c.ppl.map((x, i) => `<div class="grrow grcp" data-grcp="${i}"><div class="grday"><b>${esc(x.name)}</b><span>${[GRC_LV[x.level] || '⚠️ без уровня — бот не ставит', x.skip ? '🚫 не в графике' : '', x.from ? '🗓 с ' + grcDm(x.from) : '', x.full ? 'фулл можно' : '', x.custom ? '✏️ свои правила' : ''].filter(Boolean).join(' · ')}</span></div><span class="grbtn">›</span></div>`).join('')}</div>`);
   return out;
+}
+function grcTimesCard(c) {
+  const t = grCfgT || c.times, g = grcTG, def = c.timesDef || c.times;
+  const rows = GRC_TS.map(([cd, nm]) => {
+    const x = t[g][cd], dx = def[g][cd], night = cd === 'E' && grcMin(x[1]) <= grcMin(x[0]);
+    const was = grcHm(x[0]) !== grcHm(dx[0]) || grcHm(x[1]) !== grcHm(dx[1]);
+    return `<div class="grctime"><div class="grday"><b>${nm}</b><span data-grctn="${cd}">${night ? '🌙 до утра следующего дня' : was ? 'обычно ' + grcTxt(dx) : ''}</span></div>
+      <label><span>с</span><input type="time" data-grct="${cd}:0" value="${grcHm(x[0])}"></label><label><span>до</span><input type="time" data-grct="${cd}:1" value="${grcHm(x[1])}"></label></div>`; }).join('');
+  return card(`<h2>⏰ Время смен</h2><p class="sub">Общее для всех. У кого в правилах своё время — у тех остаётся своё. Бот берёт это время, когда составляет график и считает прогноз</p>
+    <div class="sgm"><button class="${g === 'wk' ? 'on' : ''}" data-grctg="wk">Пн–Чт</button><button class="${g === 'we' ? 'on' : ''}" data-grctg="we">Пт–Вс</button></div>
+    <div class="grctimes">${rows}</div>
+    <p class="sub">Закрытие может кончаться после полуночи — до 6:00 утра</p>
+    <div class="two" id="grcTBar" ${grCfgT && grcTS(grCfgT) !== grcTS(c.times) ? '' : 'hidden'}><button class="btn" id="grcTSave">Сохранить</button><button class="btn soft" id="grcTNo">Отмена</button></div>
+    ${!grCfgT && grcTS(c.times) !== grcTS(def) ? `<button class="btn soft" id="grcTDef">Вернуть как было</button>` : ''}`);
 }
 function grCfgBind() {
   const save = async (btn, payload, ok) => {
@@ -262,6 +283,30 @@ function grCfgBind() {
   const ns = $('grcNSave'); if (ns) ns.onclick = async () => { if (await save(ns, { need: Object.assign({ mode: grCfgD.mode }, grCfgNeed) }, 'Сохранил 👥')) { grCfgNeed = null; render(); } };
   const nn = $('grcNNo'); if (nn) nn.onclick = () => { grCfgNeed = null; render(); };
   const nd = $('grcNDef'); if (nd) nd.onclick = async () => { const m = grCfgD.modes.find(y => y.id === grCfgD.mode); if (await confirmBox('Вернуть числа как были?')) save(nd, { need: Object.assign({ mode: m.id }, m.def) }, 'Вернул как было'); };
+  document.querySelectorAll('[data-grctg]').forEach(b => b.onclick = () => { if (grcTG === b.dataset.grctg) return; grcTG = b.dataset.grctg; const y = window.scrollY; grcGo(y); });
+  document.querySelectorAll('[data-grct]').forEach(inp => inp.oninput = inp.onchange = () => {
+    if (!inp.value) return;
+    const [cd, i] = inp.dataset.grct.split(':');
+    grCfgT = grCfgT || JSON.parse(JSON.stringify(grCfgD.times));
+    grCfgT[grcTG][cd][i] = inp.value;
+    const x = grCfgT[grcTG][cd], dx = (grCfgD.timesDef || grCfgD.times)[grcTG][cd], n = document.querySelector('[data-grctn="' + cd + '"]');
+    if (n) n.textContent = cd === 'E' && grcMin(x[1]) <= grcMin(x[0]) ? '🌙 до утра следующего дня' : grcHm(x[0]) !== grcHm(dx[0]) || grcHm(x[1]) !== grcHm(dx[1]) ? 'обычно ' + grcTxt(dx) : '';
+    const bar = $('grcTBar'); if (bar) bar.hidden = grcTS(grCfgT) === grcTS(grCfgD.times);
+    const df = $('grcTDef'); if (df) df.hidden = true;
+  });
+  const tsv = $('grcTSave'); if (tsv) tsv.onclick = async () => {
+    const t = grCfgT; if (!t) return;
+    for (const g of ['wk', 'we']) for (const [cd, nm] of GRC_TS) {   // то же, что проверит бот — чтобы не ждать ответа
+      const [a, b] = t[g][cd].map(grcMin), dn = g === 'wk' ? ' (пн–чт)' : ' (пт–вс)';
+      if (a == null || b == null) return toast('Заполни время: ' + nm.toLowerCase() + dn);
+      if (b <= a && !(cd === 'E' && b <= 360)) return toast(cd === 'E' ? 'Закрытие после полуночи — не позже 6:00' + dn : nm + dn + ': конец раньше начала');
+    }
+    if (grcMin(t.wk.M[0]) > grcMin(t.wk.Mid[0]) || grcMin(t.we.M[0]) > grcMin(t.we.Mid[0])) return toast('Открытие должно начинаться не позже середины');
+    const y = window.scrollY;
+    if (await save(tsv, { times: t }, 'Время смен сохранил ⏰')) { grCfgT = null; grcGo(y); }
+  };
+  const tno = $('grcTNo'); if (tno) tno.onclick = () => { grCfgT = null; grcGo(window.scrollY); };
+  const tdf = $('grcTDef'); if (tdf) tdf.onclick = async () => { const d = grCfgD.timesDef; if (d && await confirmBox('Вернуть время смен как было? Пн–Чт: ' + GRC_TS.map(([c, n]) => n.toLowerCase() + ' ' + grcTxt(d.wk[c])).join(', ') + '. Пт–Вс: ' + GRC_TS.map(([c, n]) => n.toLowerCase() + ' ' + grcTxt(d.we[c])).join(', '))) { const y = window.scrollY; if (await save(tdf, { times: d }, 'Вернул как было')) grcGo(y); } };
   document.querySelectorAll('[data-grcp]').forEach(r => r.onclick = () => { grcY.list = window.scrollY; grCfgP = JSON.parse(JSON.stringify(grCfgD.ppl[Number(r.dataset.grcp)])); render.toTop = true; render(); window.scrollTo(0, 0); });
   const p = grCfgP; if (!p) return;
   const keep = () => { const f = $('grcFrom'); if (f) p.from = f.value; [['grcFull', 'full'], ['grcWeE', 'weE'], ['grcSkip', 'skip']].forEach(([id, k]) => { const el = $(id); if (el) p[k] = el.checked; }); };
