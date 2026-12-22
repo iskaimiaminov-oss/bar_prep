@@ -109,7 +109,8 @@ async function quick(action, payload, back, apply) {
   return r;
 }
 function applyTheme() {
-  const dark = tg && tg.colorScheme === 'dark';
+  let pref = 'auto'; try { pref = localStorage.getItem('rassvet_theme') || 'auto'; } catch (e) {}   // выбор в «Профиль → Тема» (с 22.12)
+  const dark = pref === 'dark' || (pref !== 'light' && tg && tg.colorScheme === 'dark');
   document.documentElement.dataset.theme = dark ? 'dark' : 'light';
   try { tg.setHeaderColor('#96A466'); tg.setBackgroundColor(dark ? '#0E1611' : '#FAFBEF'); } catch (e) {}
 }

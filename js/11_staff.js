@@ -29,24 +29,113 @@ function keepForm(p) { document.querySelectorAll(`[id^="${p}"]`).forEach(el => {
 function restoreForm(p) { Object.keys(formKeep).filter(k => k[0] === p).forEach(k => { const el = document.getElementById(k); if (el) el.value = formKeep[k]; }); }
 
 
+// ---- Профиль (с 22.12, сессия 46): карточка сверху + сгруппированный список «Моя работа» / «Настройки» / «Помощь», как настройки iPhone ----
+// Строка: иконка, название, подпись значения справа и ›. Подробности — в нижних окнах (sheet-bg / closeSheet).
+const PF_ICO = {
+  hrs: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
+  vac: '<path d="M4 20.5h16"/><path d="M12 20.5V9"/><path d="M12 9c-3.5-3-7-2-8 1 3-1 5.5-.5 8-1zM12 9c3.5-3 7-2 8 1-3-1-5.5-.5-8-1zM12 9c-1-3.5 1-6 4-6.5-1 2.5-2 4.5-4 6.5z"/>',
+  own: '<circle cx="12" cy="13" r="7.5"/><path d="M12 9.5V13h3M9.5 2.5h5M12 2.5v3"/>',
+  ach: '<circle cx="12" cy="9" r="5.5"/><path d="M8.5 13.5L7 21l5-2.5 5 2.5-1.5-7.5"/>',
+  thm: '<circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor"/>',
+  tabs: '<rect x="3" y="14" width="18" height="6.5" rx="3.2"/><path d="M7 4h10M7 8h10"/>',
+  vid: '<rect x="3" y="5.5" width="18" height="13" rx="3"/><path d="M10.5 9.5v5l4.2-2.5z" fill="currentColor"/>',
+  msg: '<path d="M4 5.5h16v10.5H9l-5 4z"/><path d="M8 9.5h8M8 12.5h5"/>'
+};
+const pfIco = k => `<i class="pfic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${PF_ICO[k]}</svg></i>`;
+const pfRow = (k, title, val, id) => `<button class="pfrow" data-pf="${id}">${pfIco(k)}<span class="pft">${title}</span>${val ? `<span class="pfv">${val}</span>` : ''}<span class="pfch" aria-hidden="true">›</span></button>`;
+const pfSec = (title, rows) => rows.length ? `<h3 class="pfh">${title}</h3><div class="card pflist">${rows.join('')}</div>` : '';
+const PF_WD = ['вс', 'пн', 'вт', 'ср', 'чт', 'пт', 'сб'], PF_MO = ['январе', 'феврале', 'марте', 'апреле', 'мае', 'июне', 'июле', 'августе', 'сентябре', 'октябре', 'ноябре', 'декабре'];
+const pfDay = s => { const d = new Date(s + 'T12:00:00'), t = new Date(); t.setHours(12, 0, 0, 0); const n = Math.round((d - t) / 864e5);
+  return n === 0 ? 'сегодня' : n === 1 ? 'завтра' : PF_WD[d.getDay()] + ', ' + d.getDate() + '.' + String(d.getMonth() + 1).padStart(2, '0'); };
+const pfH = h => String(h).replace('.', ',') + ' ч';
+const pfShifts = n => n + ' ' + (n % 10 === 1 && n % 100 !== 11 ? 'смена' : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20) ? 'смены' : 'смен');
+// тема: как в Телеграме (по умолчанию) / всегда светлая / всегда тёмная — хранится в телефоне
+const THEME_KEY = 'rassvet_theme';
+const themePref = () => { try { return localStorage.getItem(THEME_KEY) || 'auto'; } catch (e) { return 'auto'; } };
+const THEME_LBL = { auto: 'Как в Телеграме', light: 'Светлая', dark: 'Тёмная' };
+
 Object.assign(views, {
   async profile() {
     const want = cardName || me.name;
     if (!cardData || cardData.name !== want) cardData = await call('card', cardName ? { name: cardName } : null);
-    const c = cardData, s = c.stats, mo = c.month;
+    const c = cardData, w = c.work, mine = c.name === me.name;
     const got = c.badges.filter(b => b.got).length;
-    const who = c.people && c.people.length ? `<label class="sub" style="display:block;margin:0 0 10px">Чья карточка<select id="cardWho" style="margin-top:6px">${[me.name].concat(c.people.filter(n => n !== me.name)).map(n => `<option ${n === want ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label>` : '';
-    const tile = (v, l, g) => `<div class="stat"><b>${typeof v === 'number' ? cu('st:' + c.name + ':' + (g || '') + l, v, 'int') : v}</b><span>${l}</span></div>`;   // число досчитывает, если поменялось
-    const badges = c.badges.slice().sort((a, b) => b.got - a.got).map(b => `<div class="badge2 ${b.got ? '' : 'off'}"><div class="ic">${b.icon}</div><b>${esc(b.title)}</b><small>${esc(b.desc)}</small>
-      ${b.got ? '' : `<div class="bar"><i style="width:${Math.round(b.have / b.goal * 100)}%"></i></div><small>${b.have} из ${b.goal}</small>`}</div>`).join('');
-    return card(`${who}<div style="display:flex;align-items:center;gap:14px">${avaHtml(c.name, 'width:56px;height:56px;font-size:24px')}
-        <div class="pname"><b style="font-size:20px">${esc(c.name)}</b>${stBadge(c.status).replace('margin-left:6px', '')}<span style="display:block;margin-top:4px">${c.rank ? '🏅 ' + c.rank.pos + '-е место по заготовкам за 2 недели (из ' + c.rank.of + ')' : 'Сваришь заготовку — попадёшь в рейтинг'}</span></div></div>
-        <h3>За 30 дней</h3><div class="stats">${tile(mo.m, 'заготовок', '30:')}${tile(mo.c, 'закрытий', '30:')}${tile(mo.pf, 'идеальных', '30:')}</div>
-        <h3>За всё время</h3><div class="stats">${tile(s.m, 'заготовок')}${tile(s.c, 'закрытий')}${tile(s.pf, 'идеальных')}${tile(s.t, 'задач')}${tile(s.sw, 'замен')}${tile(s.pr, 'проблем найдено')}</div>`) +
-      card(`<h2>Достижения</h2><p class="sub">Открыто ${got} из ${c.badges.length}</p><div class="badges">${badges}</div>`);
+    const who = c.people && c.people.length ? `<label class="sub" style="display:block;margin:0 0 12px">Чья карточка<select id="cardWho" style="margin-top:6px">${[me.name].concat(c.people.filter(n => n !== me.name)).map(n => `<option ${n === want ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label>` : '';
+    const nx = w && w.next ? `Следующая смена: <b>${pfDay(w.next.date)}, ${esc(w.next.from)}–${esc(w.next.to)}</b>` : w ? 'Следующей смены в графике пока нет' : '';
+    const top = card(`${who}<div class="pftop">${avaHtml(c.name, 'width:64px;height:64px;font-size:26px')}
+      <div class="pname"><b style="font-size:20px">${esc(c.name)}</b>${stBadge(c.status)}${nx ? `<span class="pfnext">${nx}</span>` : ''}</div></div>`);
+    const hasGr = tabsOpen().some(x => x[0] === 'grafik');
+    const work = [];
+    if (w) work.push(pfRow('hrs', 'Смены за месяц', w.shifts ? `${pfShifts(w.shifts)} · ${pfH(w.hours)}` : 'нет', 'hrs'));
+    if (mine && hasGr) work.push(pfRow('vac', 'Запрос на отпуск', '', 'vac'));
+    if (w) work.push(pfRow('own', 'Моё время смен', w.own ? 'своё' : 'как у всех', 'own'));
+    work.push(pfRow('ach', 'Достижения', `${got} из ${c.badges.length}`, 'ach'));
+    const set = mine ? [pfRow('thm', 'Тема', THEME_LBL[themePref()], 'thm')].concat(tabsList().length > 1 ? [pfRow('tabs', 'Порядок вкладок', me.tabOrder ? 'свой' : 'обычный', 'tabs')] : []) : [];
+    const help = mine ? [pfRow('vid', 'Видео-обучение', '', 'vid'), pfRow('msg', 'Написать админу', '', 'msg')] : [];
+    return top + pfSec(mine ? 'Моя работа' : 'Работа', work) + pfSec('Настройки', set) + pfSec('Помощь', help);
   },
 
 });
+function pfSheet(html) {   // нижнее окно профиля
+  closeSheet();
+  const wrap = document.createElement('div'); wrap.className = 'sheet-bg'; wrap.id = 'sheet';
+  wrap.innerHTML = `<div class="sheet"><div class="grab"></div>${html}<button class="btn soft" id="closeSheet">Закрыть</button></div>`;
+  document.body.appendChild(wrap);
+  wrap.querySelector('#closeSheet').onclick = closeSheet;
+  wrap.onclick = e => { if (e.target === wrap) closeSheet(); };
+  return wrap;
+}
+function pfHours() {
+  const w = cardData.work, m = Number(w.mo.slice(5, 7)) - 1;
+  const rows = w.days.map(x => `<div class="pfday${x.done ? ' done' : ''}"><span>${pfDay(x.date)}</span><span>${esc(x.from)}–${esc(x.to)}${x.role ? ` · ${esc(x.role)}` : ''}</span><b>${pfH(x.h)}</b></div>`).join('');
+  pfSheet(`<h2>Смены в ${PF_MO[m]}</h2><p class="sub" style="margin-top:4px">По листу графика. Обмен сменами и замены уже учтены, если их вписали в график</p>
+    <div class="stats"><div class="stat"><b>${w.shifts}</b><span>смен в месяце</span></div><div class="stat"><b>${pfH(w.hours)}</b><span>часов в месяце</span></div><div class="stat"><b>${pfH(w.doneHours)}</b><span>уже отработано</span></div></div>
+    ${rows ? `<div class="pfdays">${rows}</div>` : emptyMini('В графике этого месяца смен нет')}`);
+}
+function pfOwn() {
+  const w = cardData.work;
+  pfSheet(`<h2>Моё время смен</h2><p class="sub" style="margin-top:4px">${w.own ? 'У тебя своё время — бот ставит его, когда составляет график' : 'У тебя обычное время смен, как у всех'}</p>
+    ${w.own ? `<div class="mgnote">${esc(w.own[0].toUpperCase() + w.own.slice(1))}</div>` : ''}${w.we ? '<div class="mgnote">В Рассвете — только по сб/вс</div>' : ''}
+    <p class="sub">Поменять время может только админ: «Управление» → «График». Если нужно другое — нажми «Написать админу» в профиле</p>`);
+}
+function pfAch() {
+  const c = cardData, s = c.stats, mo = c.month, got = c.badges.filter(b => b.got).length;
+  const tile = (v, l, g) => `<div class="stat"><b>${cu('st:' + c.name + ':' + (g || '') + l, v, 'int')}</b><span>${l}</span></div>`;
+  const badges = c.badges.slice().sort((a, b) => b.got - a.got).map(b => `<div class="badge2 ${b.got ? '' : 'off'}"><div class="ic">${b.icon}</div><b>${esc(b.title)}</b><small>${esc(b.desc)}</small>
+    ${b.got ? '' : `<div class="bar"><i style="width:${Math.round(b.have / b.goal * 100)}%"></i></div><small>${b.have} из ${b.goal}</small>`}</div>`).join('');
+  pfSheet(`<h2>Достижения</h2><p class="sub" style="margin-top:4px">${c.rank ? '🏅 ' + c.rank.pos + '-е место по заготовкам за 2 недели (из ' + c.rank.of + ')' : 'Сваришь заготовку — попадёшь в рейтинг'}</p>
+    <h3>За 30 дней</h3><div class="stats">${tile(mo.m, 'заготовок', '30:')}${tile(mo.c, 'закрытий', '30:')}${tile(mo.pf, 'идеальных', '30:')}</div>
+    <h3>За всё время</h3><div class="stats">${tile(s.m, 'заготовок')}${tile(s.c, 'закрытий')}${tile(s.pf, 'идеальных')}${tile(s.t, 'задач')}${tile(s.sw, 'замен')}${tile(s.pr, 'проблем найдено')}</div>
+    <h3>Открыто ${got} из ${c.badges.length}</h3><div class="badges">${badges}</div>`);
+}
+function pfTheme() {
+  const cur = themePref();
+  const wrap = pfSheet(`<h2>Тема</h2><p class="sub" style="margin-top:4px">Запоминается на этом телефоне</p>
+    <div class="sgm" style="margin-top:12px">${Object.keys(THEME_LBL).map(k => `<button data-thm="${k}" class="${cur === k ? 'on st3' : ''}">${THEME_LBL[k]}</button>`).join('')}</div>`);
+  wrap.querySelectorAll('[data-thm]').forEach(b => b.onclick = () => {
+    try { localStorage.setItem(THEME_KEY, b.dataset.thm); } catch (e) {}
+    applyTheme(); try { tg.HapticFeedback.selectionChanged(); } catch (e) {}
+    wrap.querySelectorAll('[data-thm]').forEach(x => x.className = x === b ? 'on st3' : '');
+    const v = document.querySelector('[data-pf="thm"] .pfv'); if (v) v.textContent = THEME_LBL[b.dataset.thm];
+  });
+}
+function pfTabs() {
+  const wrap = pfSheet(`<h2>Порядок вкладок</h2><p class="sub" style="margin-top:4px">Зажми вкладку в нижней панели на полсекунды и перетащи, куда удобно. Порядок запомнится на всех телефонах</p>
+    ${me.tabOrder ? '<button class="btn" id="pfTabReset">Вернуть обычный порядок</button>' : ''}`);
+  const r = wrap.querySelector('#pfTabReset'); if (r) r.onclick = async () => {
+    try { await call('tabOrder', { o: [] }); me.tabOrder = ''; haptic('success'); toast('Порядок как обычно ✅'); closeSheet(); render(); } catch (e) { toast(e.message); }
+  };
+}
+function pfMsg() {
+  const wrap = pfSheet(`<h2>Написать админу</h2><p class="sub" style="margin-top:4px">Сообщение придёт админу и Роману в Телеграм от бота, с твоим именем</p>
+    <div class="form"><textarea id="pfMsgT" rows="4" maxlength="1500" placeholder="Например: можно поменять время смены в субботу?"></textarea></div>
+    <button class="btn" id="pfMsgSend">Отправить</button>`);
+  wrap.querySelector('#pfMsgSend').onclick = async ev => {
+    const text = wrap.querySelector('#pfMsgT').value.trim(); if (text.length < 2) return toast('Напиши, что хочешь передать');
+    ev.target.disabled = true;
+    try { await call('msgAdmin', { text }); haptic('success'); toast('Отправлено ✉️'); closeSheet(); } catch (e) { toast(e.message); ev.target.disabled = false; }
+  };
+}
 
 Object.assign(views, {
   async staff() {
@@ -88,6 +177,9 @@ Object.assign(binds, {
   profile() {
     const s = document.getElementById('cardWho');
     if (s) s.onchange = () => { cardName = s.value === me.name ? null : s.value; cardData = null; render(); };
+    const go = { hrs: pfHours, own: pfOwn, ach: pfAch, thm: pfTheme, tabs: pfTabs, msg: pfMsg, vid: openHelp,
+      vac: () => { tab = 'grafik'; render.toTop = true; render().then(() => { const h = [...document.querySelectorAll('#main h2')].find(x => /отпуск/i.test(x.textContent)); if (h) h.scrollIntoView({ behavior: 'smooth', block: 'start' }); }); } };
+    document.querySelectorAll('[data-pf]').forEach(b => b.onclick = () => { try { tg.HapticFeedback.selectionChanged(); } catch (e) {} (go[b.dataset.pf] || (() => {}))(); });
   },
 });
 

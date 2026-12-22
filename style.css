@@ -291,7 +291,7 @@
   .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
   .stat{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:10px 8px;text-align:center}
   .stat b{display:block;font-size:22px;font-weight:600}
-  .stat span{font-size:12px;color:var(--muted)}
+  .stat>span{font-size:12px;color:var(--muted)}
   .badges{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
   .badge2{border:1px solid var(--line);border-radius:14px;padding:10px 6px;text-align:center;background:var(--card)}
   .badge2 .ic{font-size:28px;line-height:1.2}
@@ -743,3 +743,25 @@
 .sgm>button:active{transform:scale(.97)}
 .sgm>.segind{position:absolute;z-index:0;top:4px;bottom:4px;left:0;width:0;border-radius:999px;background:var(--forest);pointer-events:none;transition:transform var(--dur-slow) var(--ease-out),width var(--dur-slow) var(--ease-out)}
 @media (prefers-reduced-motion:reduce){.sgm>.segind{transition:none}}
+/* ---- Профиль (с 22.12): карточка + сгруппированный список, как настройки iPhone ---- */
+.pftop{display:flex;align-items:center;gap:14px}
+.pftop .pname{min-width:0}
+.pftop .stb{margin-left:0;margin-top:4px;display:inline-block}
+.pfnext{display:block;margin-top:6px;font-size:13.5px;color:var(--muted);line-height:1.35}
+.pfnext b{color:var(--forest);font-weight:600}
+.pfh{margin:18px 4px 6px;font-size:12.5px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
+.card.pflist{padding:2px 0;overflow:hidden}
+.pfrow{display:flex;align-items:center;gap:12px;width:100%;min-height:52px;padding:8px 14px;background:none;border:0;border-radius:0;color:var(--forest);font:inherit;text-align:left;cursor:pointer;position:relative;-webkit-tap-highlight-color:transparent;transition:background var(--dur-fast) var(--ease-out)}
+.pfrow+.pfrow::before{content:"";position:absolute;top:0;left:58px;right:0;height:1px;background:var(--line)}
+.pfrow:active{background:var(--olive-soft)}
+.pfic{flex:0 0 32px;width:32px;height:32px;border-radius:9px;background:var(--olive-soft);color:var(--forest);display:grid;place-items:center}
+.pfic svg{width:19px;height:19px}
+.pft{flex:1;min-width:0;font-size:15.5px}
+.pfv{flex:0 1 auto;font-size:14px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:48%}
+.pfch{flex:0 0 auto;color:var(--muted);font-size:22px;line-height:1;margin-left:-4px;opacity:.7}
+.pfdays{margin-top:12px;max-height:46vh;overflow:auto}
+.pfday{display:flex;gap:10px;padding:9px 2px;border-top:1px solid var(--line);font-size:14px}
+.pfday span:first-child{flex:0 0 92px;color:var(--muted)}
+.pfday span:nth-child(2){flex:1;min-width:0}
+.pfday.done{opacity:.55}
+@media (prefers-reduced-motion:reduce){.pfrow{transition:none}}
