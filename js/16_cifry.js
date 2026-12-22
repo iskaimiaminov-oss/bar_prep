@@ -199,7 +199,7 @@ function cifFcOne(d) {
     <div class="cfbig">${band} <small>${cifChk(d.hi || d.checks || 0)}</small></div>
     <p class="fcmood">около ${d.checks || 0}${mood ? ` — <b>${esc(mood)}</b>` : ''}</p>
     ${cifTempo(d.tempo)}
-    <p class="fctxt">${esc(pkTxt + cifStaffTxt(d))}</p>
+    <p class="fctxt">${esc(pkTxt + (d.shifts ? '' : cifStaffTxt(d)))}</p>
     ${d.weather ? `<p class="sub" style="margin:8px 0 0">${esc(cifWx(d.weather))}</p>` : ''}
     ${notes ? `<p class="sub" style="margin:4px 0 0">${esc(notes)}</p>` : ''}`);
   const win = (d.windows || []).map(w => w.kind === 'more'
@@ -223,14 +223,37 @@ function cifFcOne(d) {
       : `<p class="fctxt" style="margin:0">Вчера ${esc(cifCheckTxt(c))}</p>${c.peakErr != null ? `<p class="sub" style="margin:4px 0 0">В пиковый час ошиблись на ${c.peakErr} ${cifChk(c.peakErr)}</p>` : ''}
       ${c.peak && c.peak.planH !== c.peak.factH ? `<p class="sub" style="margin:4px 0 0">Пик ждали в ${cifHH(c.peak.planH)}:00, а был в ${cifHH(c.peak.factH)}:00</p>` : ''}`}
     ${e && e.n != null ? `<p class="sub" style="margin:8px 0 0">Обычно ошибаемся в пиковый час на ${e.n} ${cifChk(e.n)} (${e.from === 'checks' ? `по ${e.count} сверкам` : 'оценка по истории'})</p>` : ''}`);
-  return top + people + rows + bk + chk;
+  return top + (d.shifts ? cifShifts(d) : people + rows) + bk + chk;
+}
+// Смены дня (с @178): окно из «Время смен», ждём N чеков, пик, нужно / в графике, совет
+const CIF_SHI = { M: '🌅', Mid: '☀️', E: '🌙' };
+function cifShiftDo(s) {
+  if (s.more) return `<div class="fcw more">⚠️ Добавь на ${s.id === 'M' ? 'открытие' : s.id === 'E' ? 'закрытие' : 'середину'} ещё ${cifPpl(s.more)}</div>`;
+  if (s.less) return `<div class="fcw less">↔️ Можно на 1 человека меньше</div>`;
+  return '';
+}
+function cifShifts(d) {
+  const nm = d.norm ? `<p class="sub" style="margin:10px 0 0">Норма: ≈ ${String(d.norm).replace('.', ',')} ${d.norm % 1 ? 'чека' : cifChk(d.norm)} на человека в час. «Нужно» — с учётом тех, кто в эти часы стоит на других сменах</p>` : '';
+  const ok = d.inGraph && d.shifts.every(s => !s.more);
+  return card(`<h2>👥 Смены</h2>${!d.inGraph ? `<p class="sub">Этого дня ещё нет в графике — ниже только сколько людей нужно</p>` : ok ? `<p class="sub">По графику людей хватает ✓</p>` : ''}` +
+    d.shifts.map(s => {
+      const none = s.id === 'Mid' && !s.need && !s.staff;
+      return `<div class="fcsh${s.more ? ' bad' : ''}">
+      <div class="fcshh"><b>${CIF_SHI[s.id] || ''} ${esc(s.name)}</b><span>${esc(s.from)}–${esc(s.to)}${s.night ? ' ночи' : ''}</span></div>
+      <p class="fcshc">ждём ≈ ${s.checks} ${cifChk(s.checks)}${s.peak && s.peak.checks ? ` · пик ${cifHH(s.peak.h)}:00 (${s.peak.checks})` : ''}</p>
+      <p class="fcshn">${none ? 'середина не нужна — хватает открытия и закрытия' : `нужно <b>${s.need}</b>${s.staff != null ? ` · в графике <b>${s.staff}</b>${s.who && s.who.length ? ' — ' + esc(s.who.join(', ')) : ''}` : ''}`}</p>
+      ${cifShiftDo(s)}${s.cut ? `<p class="sub" style="margin:4px 0 0">После 23:00 касса пока не даёт истории — считаем до 23:00</p>` : ''}</div>`;
+    }).join('') + nm);
 }
 function cifFcWeek(d) {
-  return card(`<p class="cflbl">🏠 Рассвет · прогноз на неделю</p><p class="sub" style="margin:2px 0 6px">Нажми на день — откроется по часам</p>${cifTempo(d.tempo, true)}` +
+  return card(`<p class="cflbl">🏠 Рассвет · прогноз на неделю</p><p class="sub" style="margin:2px 0 6px">Нажми на день — откроются смены</p>${cifTempo(d.tempo, true)}` +
     (d.days || []).map(x => {
       const w = x.windows || [], more = w.filter(v => v.kind === 'more').length, less = w.length - more;
-      const st = x.empty ? 'мало данных' : !x.inGraph ? 'нет в графике' : more ? `⚠️ усилить: ${more}` : less ? `↔️ сдвинуть: ${less}` : 'людей хватает ✓';
-      return `<button class="fcd${more ? ' bad' : ''}" data-fcday="${x.day}"${x.empty ? ' disabled' : ''}><span><b>${esc(cifDL(x.day, 'short'))}</b><small>${st}</small></span>
+      const sh = x.shifts, shm = sh && sh.filter(z => z.more), shl = sh && sh.filter(z => z.less), low = z => z.name.toLowerCase();
+      const st = x.empty ? 'мало данных' : sh ? (!x.inGraph ? 'нужно: ' + sh.filter(z => z.need).map(z => `${low(z)} ${z.need}`).join(', ')
+        : shm.length ? '⚠️ добавь: ' + shm.map(z => `${low(z)} +${z.more}`).join(', ') : shl.length ? '↔️ можно меньше: ' + shl.map(low).join(', ') : 'людей хватает ✓')
+        : !x.inGraph ? 'нет в графике' : more ? `⚠️ усилить: ${more}` : less ? `↔️ сдвинуть: ${less}` : 'людей хватает ✓';
+      return `<button class="fcd${(sh ? shm.length : more) ? ' bad' : ''}" data-fcday="${x.day}"${x.empty ? ' disabled' : ''}><span><b>${esc(cifDL(x.day, 'short'))}</b><small>${st}</small></span>
         <em>${x.empty ? '—' : `≈ ${x.checks}<small>${x.peak && x.peak.h != null ? `пик ${cifHH(x.peak.h)}:00` : ''}</small>`}</em></button>`;
     }).join(''));
 }
