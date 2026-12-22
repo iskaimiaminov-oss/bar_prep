@@ -709,3 +709,16 @@
   .cfti{display:none}
   .sheet-bg.out .sheet{transform:none}
 }
+
+  /* Прогноз: вилка, характер дня, темп недели, живой текст (22.12) */
+  .fcpre{margin:6px 0 -2px;font-size:13px;color:var(--muted)}
+  .cfbig small{font-size:.45em;font-weight:600;color:var(--muted)}
+  .fcmood{margin:2px 0 0;font-size:15px;color:var(--muted)}
+  .fcmood b{color:inherit;font-weight:600}
+  .fctmp{display:flex;gap:10px;align-items:flex-start;margin:12px 0 0;padding:10px 12px;border-radius:12px;background:var(--cream);animation:inUp var(--dur-slow) var(--ease-out)}
+  .fctmp>span{font-weight:700;font-size:16px;line-height:20px;color:var(--muted)}
+  .fctmp p{margin:0;font-size:14px;line-height:20px}
+  .fctmp small{display:block;color:var(--muted);font-size:12px;margin-top:2px}
+  .fctmp.dn{background:var(--warm-soft)} .fctmp.dn>span{color:var(--warm)}
+  .fctmp.up{background:var(--ok-soft)} .fctmp.up>span{color:var(--ok)}
+  .fctxt{margin:10px 0 0;font-size:15px;line-height:1.45}

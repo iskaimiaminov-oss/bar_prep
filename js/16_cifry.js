@@ -150,13 +150,56 @@ function cifWx(w) {   // погода строкой: утро / день / ве
   const wet = w.filter(x => x.p >= 0.2).map(x => x.h);
   return '🌤 ' + tt.join(', ') + (wet.length ? ` · осадки ${cifHH(wet[0])}–${cifHH(wet[wet.length - 1] + 1)}` : ' · без осадков');
 }
+// Живой текст прогноза: людей словами, характер дня, темп недели, пик и люди по часам, сверка за вчера
+const cifPpl = n => ['', 'один', 'двое', 'трое', 'четверо', 'пятеро', 'шестеро'][n] || n + ' человек';
+function cifMood(d) {   // день против среднего дня последней недели (факт темпа / 7)
+  const t = d.tempo, avg = t && t.days ? t.fact / t.days : 0;
+  if (!avg) return '';
+  const r = (d.checks || 0) / avg;
+  return r < 0.8 ? 'спокойный день' : r > 1.15 ? 'будет людно' : 'обычный день';
+}
+function cifTempo(t, week) {
+  if (!t || t.off) return '';
+  const p = Math.abs(t.pct || 0), down = (t.pct || 0) < 0;
+  if (p < 3) return `<div class="fctmp"><span>→</span><p>Неделя идёт как обычно — прогноз без поправки</p></div>`;
+  const clamp = t.raw != null && (t.raw < 0.7 || t.raw > 1.3);
+  return `<div class="fctmp ${down ? 'dn' : 'up'}"><span>${down ? '↓' : '↑'}</span><p>Неделя идёт ${down ? 'тише' : 'бойче'} обычного на ${p}% — прогноз${week ? ' на все дни' : ''} ${down ? 'ниже' : 'выше'}${clamp ? `<small>На деле ещё ${down ? 'тише' : 'бойче'}, но больше чем на 30% не поправляем</small>` : ''}</p></div>`;
+}
+function cifStaffTxt(d) {   // «С 08:00 хватит одного, к 11:00 нужно двое, с 14:00 снова один»
+  const hs = (d.hours || []).filter(x => x.checks > 0), segs = [];
+  hs.forEach(x => { const l = segs[segs.length - 1]; if (l && l.n === x.need) return; segs.push({ h: x.h, n: x.need }); });
+  if (!segs.length) return '';
+  return segs.map((g, i) => {
+    const prev = i ? segs[i - 1].n : 0, seen = segs.slice(0, i).some(z => z.n === g.n);
+    return i === 0 ? `С ${cifHH(g.h)}:00 ${g.n === 1 ? 'хватит одного' : `нужно ${cifPpl(g.n)}`}`
+      : g.n > prev ? `к ${cifHH(g.h)}:00 нужно ${cifPpl(g.n)}` : `с ${cifHH(g.h)}:00 ${seen ? 'снова ' : ''}${g.n === 1 ? 'хватит одного' : cifPpl(g.n)}`;
+  }).join(', ') + ' у стойки.';
+}
+function cifCheckTxt(c) {   // «Ждали 89, пришло 49 — тише на 45%, в обед почти пусто»
+  const pct = c.plan ? Math.round((c.fact - c.plan) / c.plan * 100) : 0;
+  let s = `ждали ${c.plan}, пришло ${c.fact} — ${Math.abs(pct) <= 10 ? 'почти точно ✓' : `${pct < 0 ? 'тише' : 'бойче'} на ${Math.abs(pct)}%`}`;
+  const parts = [[6, 11, 'утром'], [12, 15, 'в обед'], [16, 22, 'вечером']].map(([a, b, l]) => {
+    const xs = (c.hours || []).filter(x => x.h >= a && x.h <= b), pl = xs.reduce((t, x) => t + x.plan, 0), fa = xs.reduce((t, x) => t + x.fact, 0);
+    return { l, pl, fa, r: pl >= 5 ? fa / pl : 1 };
+  }).filter(x => x.pl >= 5);
+  const lo = parts.reduce((a, x) => (!a || x.r < a.r ? x : a), null), hi = parts.reduce((a, x) => (!a || x.r > a.r ? x : a), null);
+  if (lo && lo.r <= 0.45) s += `, ${lo.l} почти пусто`;
+  else if (lo && pct < -10 && lo.r < 0.75) s += `, ${lo.l} тише всего`;
+  if (hi && hi.r >= 1.4) s += `, ${hi.l} было людно`;
+  return s;
+}
 function cifFcOne(d) {
   const p = d.peak || {}, hs = d.hours || [], mx = Math.max(1, ...hs.map(x => Math.max(x.hi || 0, x.checks || 0)));
   const pc = n => Math.round((n || 0) / mx * 100);
   const notes = [d.basis ? `по ${d.basis} таким же дням недели` : '', d.holiday && d.holiday !== 1 ? `праздник ×${String(d.holiday).replace('.', ',')}` : ''].filter(Boolean).join(' · ');
+  const band = d.lo != null && d.hi != null && d.hi > d.lo ? `${d.lo}–${d.hi}` : `≈ ${d.checks || 0}`, mood = cifMood(d);
+  const pkTxt = p.h != null ? `Пик — ${cifHH(p.h)}:00–${cifHH(p.h + 1)}:00, около ${p.checks} ${cifChk(p.checks)} за час. ` : '';
   const top = card(`<p class="cflbl">🏠 Рассвет · прогноз на ${esc(cifDayName(d.day))}</p>
-    <div class="cfbig">≈ ${d.checks || 0} ${cifChk(d.checks || 0)}</div>
-    ${p.h != null ? `<div class="cfrow0">пик ${cifHH(p.h)}:00–${cifHH(p.h + 1)}:00 — ${p.checks} ${cifChk(p.checks)} (${p.lo}–${p.hi})</div>` : ''}
+    <p class="fcpre">скорее всего</p>
+    <div class="cfbig">${band} <small>${cifChk(d.hi || d.checks || 0)}</small></div>
+    <p class="fcmood">около ${d.checks || 0}${mood ? ` — <b>${esc(mood)}</b>` : ''}</p>
+    ${cifTempo(d.tempo)}
+    <p class="fctxt">${esc(pkTxt + cifStaffTxt(d))}</p>
     ${d.weather ? `<p class="sub" style="margin:8px 0 0">${esc(cifWx(d.weather))}</p>` : ''}
     ${notes ? `<p class="sub" style="margin:4px 0 0">${esc(notes)}</p>` : ''}`);
   const win = (d.windows || []).map(w => w.kind === 'more'
@@ -177,13 +220,13 @@ function cifFcOne(d) {
   const c = d.check, e = d.err;
   const chk = card(`<h2>🎯 Насколько точен</h2>
     ${!c || c.none ? `<p class="sub">Сверки за вчера пока нет — прогноз на день запоминается, когда его открывают накануне</p>`
-      : `<p style="margin:0">Вчера: прогноз ${c.plan}, факт ${c.fact} ${cifChk(c.fact)}${c.peakErr != null ? `, в пике ошиблись на ${c.peakErr}` : ''}</p>
+      : `<p class="fctxt" style="margin:0">Вчера ${esc(cifCheckTxt(c))}</p>${c.peakErr != null ? `<p class="sub" style="margin:4px 0 0">В пиковый час ошиблись на ${c.peakErr} ${cifChk(c.peakErr)}</p>` : ''}
       ${c.peak && c.peak.planH !== c.peak.factH ? `<p class="sub" style="margin:4px 0 0">Пик ждали в ${cifHH(c.peak.planH)}:00, а был в ${cifHH(c.peak.factH)}:00</p>` : ''}`}
     ${e && e.n != null ? `<p class="sub" style="margin:8px 0 0">Обычно ошибаемся в пиковый час на ${e.n} ${cifChk(e.n)} (${e.from === 'checks' ? `по ${e.count} сверкам` : 'оценка по истории'})</p>` : ''}`);
   return top + people + rows + bk + chk;
 }
 function cifFcWeek(d) {
-  return card(`<p class="cflbl">🏠 Рассвет · прогноз на неделю</p><p class="sub" style="margin:2px 0 6px">Нажми на день — откроется по часам</p>` +
+  return card(`<p class="cflbl">🏠 Рассвет · прогноз на неделю</p><p class="sub" style="margin:2px 0 6px">Нажми на день — откроется по часам</p>${cifTempo(d.tempo, true)}` +
     (d.days || []).map(x => {
       const w = x.windows || [], more = w.filter(v => v.kind === 'more').length, less = w.length - more;
       const st = x.empty ? 'мало данных' : !x.inGraph ? 'нет в графике' : more ? `⚠️ усилить: ${more}` : less ? `↔️ сдвинуть: ${less}` : 'людей хватает ✓';
