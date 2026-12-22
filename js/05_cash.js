@@ -58,10 +58,10 @@ function openCashForm(kind, op, onDone, pre) {
   const draw = () => {
     const isExp = kind === 'exp', a = parseMoney(st.amount);
     wrap.innerHTML = `<div class="sheet"><div class="grab"></div><h2>${op ? '✏️ Исправить запись' : isExp ? '− Расход наличными' : '+ Внести в конверт'}</h2>
-      ${isExp ? `<p class="sub" style="margin-top:4px">Откуда взяли деньги</p><div class="chips"><button class="chip ${st.src === 'kassa' ? 'on' : ''}" data-src="kassa">Касса</button><button class="chip ${st.src === 'env' ? 'on' : ''}" data-src="env">✉️ Конверт</button></div>
-        ${st.src === 'kassa' ? `<p class="sub" style="margin-top:10px">Касса за какой день</p><div class="chips">${d.days.map((x, i) => `<button class="chip ${st.kd === x ? 'on' : ''}" data-kd="${x}">${lbl[i]} ${dmy(x)}</button>`).join('')}</div>` : ''}
-        <p class="sub" style="margin-top:10px">На что потратили</p><div class="chips">${d.cats.map(c => `<button class="chip ${st.cat === c ? 'on' : ''}" data-cat="${esc(c)}">${esc(c)}</button>`).join('')}</div>
-        ${st.cat === 'ЗП стажёру' ? `<p class="sub" style="margin-top:10px">Кому</p><div class="chips">${d.people.map(n => `<button class="chip ${st.person === n ? 'on' : ''}" data-person="${esc(n)}">${esc(n)}</button>`).join('')}</div>` : ''}`
+      ${isExp ? `<p class="sub" style="margin-top:4px">Откуда взяли деньги</p><div class="sgm"><button class="chip ${st.src === 'kassa' ? 'on' : ''}" data-src="kassa">Касса</button><button class="chip ${st.src === 'env' ? 'on' : ''}" data-src="env">✉️ Конверт</button></div>
+        ${st.src === 'kassa' ? `<p class="sub" style="margin-top:10px">Касса за какой день</p><div class="sgm">${d.days.map((x, i) => `<button class="chip ${st.kd === x ? 'on' : ''}" data-kd="${x}">${lbl[i]} ${dmy(x)}</button>`).join('')}</div>` : ''}
+        <p class="sub" style="margin-top:10px">На что потратили</p><div class="sgm">${d.cats.map(c => `<button class="chip ${st.cat === c ? 'on' : ''}" data-cat="${esc(c)}">${esc(c)}</button>`).join('')}</div>
+        ${st.cat === 'ЗП стажёру' ? `<p class="sub" style="margin-top:10px">Кому</p><div class="sgm">${d.people.map(n => `<button class="chip ${st.person === n ? 'on' : ''}" data-person="${esc(n)}">${esc(n)}</button>`).join('')}</div>` : ''}`
         : `<p class="sub" style="margin-top:4px">Сумма просто добавится в конверт — касса не меняется.${op && op.from === 'kassa' ? ' Эта старая запись была «из кассы» — так и останется.' : ''}</p>`}
       <div class="form"><label>Сумма</label><input id="cAmt" inputmode="text" placeholder="Например: 200 000 или 200к" value="${esc(st.amount)}">
         <p class="sub" id="cAmtP" style="margin:6px 2px 0">${a > 0 ? '= ' + money(a) : ''}</p>

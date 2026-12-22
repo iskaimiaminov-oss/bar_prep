@@ -34,9 +34,9 @@ function shtForm() {
       <label>Штолленов<input id="shQty" inputmode="numeric" value="${esc(f.qty)}" placeholder="1"></label></div>
     <div class="two"><label>На какое число<input id="shDate" type="date" min="${t}" value="${esc(f.date || t)}"></label>
       <label>Во сколько<input id="shTime" type="time" value="${esc(f.time)}"></label></div>
-    <label>Как получит</label><div class="chips">${chip('how', 'pickup', '🏃 Самовывоз')}${chip('how', 'delivery', '🚗 Доставка')}</div>
+    <label>Как получит</label><div class="sgm">${chip('how', 'pickup', '🏃 Самовывоз')}${chip('how', 'delivery', '🚗 Доставка')}</div>
     <label id="shAddrL" style="${f.how === 'delivery' ? '' : 'display:none'}">Адрес доставки<input id="shAddr" value="${esc(f.addr)}" placeholder="Улица, дом, квартира, ориентир"></label>
-    <label>Предоплата</label><div class="chips">${chip('pay', 'none', 'Нет')}${chip('pay', 'part', 'Частично')}${chip('pay', 'full', 'Полностью')}</div>
+    <label>Предоплата</label><div class="sgm">${chip('pay', 'none', 'Нет')}${chip('pay', 'part', 'Частично')}${chip('pay', 'full', 'Полностью')}</div>
     <label id="shPaidL" style="${f.pay === 'part' && shtPms(f.pm).length < 2 ? '' : 'display:none'}">Сколько внесли<input id="shPaid" inputmode="numeric" value="${esc(f.paid)}" placeholder="100 000"></label>
     <div id="shPmL" style="${f.pay !== 'none' ? '' : 'display:none'}">${shtPmHtml()}</div>
     <label>Комментарий<textarea id="shNote" rows="2" placeholder="Подписать открытку, позвонить за 30 минут…">${esc(f.note)}</textarea></label>

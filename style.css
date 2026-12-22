@@ -398,6 +398,10 @@
   .navb:disabled{opacity:.3}
   .strip{display:flex;gap:6px;overflow-x:auto;margin:12px -16px 4px;padding:2px 16px 6px;scrollbar-width:none;scroll-snap-type:x proximity}
   .strip::-webkit-scrollbar{display:none}
+  .strip{scroll-padding-inline:16px}
+  .strip::after{content:"";flex:0 0 10px}   /* хвост: Safari не держит правый отступ у листающейся ленты — крайняя плашка не обрезается */
+  .dchip small,.dchip b{white-space:nowrap}
+  .strip.cfw .dchip{flex-basis:64px}   /* недели «16–22» — шире, в одну строку */
   .dchip{flex:0 0 46px;border:0;border-radius:14px;padding:7px 0;background:var(--paper);color:var(--forest);text-align:center;cursor:pointer;scroll-snap-align:center;line-height:1.15}
   .dchip small{display:block;font-size:11px;color:var(--muted);text-transform:uppercase}
   .dchip b{font-size:17px}
@@ -456,8 +460,6 @@
   .chips{display:flex;flex-wrap:wrap;gap:8px}
   .chip{border:1.5px solid var(--line);background:var(--card);border-radius:999px;padding:8px 14px;font-size:15px;cursor:pointer;transition:var(--dur-fast) var(--ease-out)}
   .chip.on{background:var(--forest);border-color:var(--forest);color:var(--cream)}
-  .chip.on::before{content:"✓ "}
-  .grchips .chip.on::before{content:none}
   .grchips .chip.busy{opacity:.6;border-style:dashed}
   .grlist2{margin-top:6px}
   .grrow{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
@@ -600,12 +602,6 @@
 .amount input[type=date]{flex:0 0 auto;width:170px;max-width:60%;min-height:40px;box-sizing:border-box;-webkit-appearance:none;appearance:none;font-size:17px;text-align:center}
 
 /* «📈 Цифры» (js/16_cifry.js): переключатель периода, крупная выручка, % к прошлому, группы, оплаты */
-.cfkinds{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin-top:12px;background:var(--olive-soft);border-radius:999px;padding:4px}
-.cfkinds button{border:0;background:transparent;border-radius:999px;padding:9px 0;font:inherit;font-size:15px;font-weight:600;color:var(--forest-2);cursor:pointer;transition:background .2s,color .2s}
-.cfkinds button.on{background:var(--forest);color:var(--cream)}
-.cfkinds button:active{transform:scale(.98)}
-.cfkinds.cfpts{grid-template-columns:repeat(2,1fr);margin-top:14px}
-.cfkinds.cfpts button{padding:11px 0;font-size:16px}
 .cflbl{margin:0;font-size:13px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
 .cfbig{font-size:34px;font-weight:700;line-height:1.15;margin:6px 0 2px;white-space:nowrap}
 .cfrow0{font-size:14px;color:var(--muted);display:flex;align-items:center;gap:8px}
@@ -683,7 +679,6 @@
 .cfhd{display:flex;align-items:flex-start;gap:10px}.cfhd .grow{flex:1;min-width:0}
 .btn.cffbtn{width:auto;margin:0;padding:9px 12px;font-size:14px;white-space:nowrap;flex:none}
 .cflbl{margin:14px 0 0;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--forest-2);opacity:.75;font-weight:700}
-.cfseg{margin-top:6px!important}.cfseg button{font-size:14px;padding:9px 2px}
 
 /* ---------- движение, 21.12 (скилл ux-motion) ---------- */
 /* очередь: при открытии вкладки первые строки списка появляются друг за другом */
@@ -718,3 +713,12 @@
   .fctmp.dn{background:var(--warm-soft)} .fctmp.dn>span{color:var(--warm)}
   .fctmp.up{background:var(--ok-soft)} .fctmp.up>span{color:var(--ok)}
   .fctxt{margin:10px 0 0;font-size:15px;line-height:1.45}
+/* ---- единый сегмент (с 22.12): одиночный выбор — таблетка, подсветка едет под выбранное (segSync в 01_core.js) ---- */
+.sgm{position:relative;display:flex;flex-wrap:nowrap;gap:2px;margin-top:6px;padding:4px;background:var(--olive-soft);border-radius:999px;overflow-x:auto;scrollbar-width:none;isolation:isolate;-webkit-overflow-scrolling:touch}
+.sgm::-webkit-scrollbar{display:none}
+.sgm>button{position:relative;z-index:1;flex:1 0 auto;min-width:0;margin:0;border:0!important;background:transparent!important;border-radius:999px;padding:9px 14px;font:inherit;font-size:15px;font-weight:600;line-height:1.2;white-space:nowrap;color:var(--forest-2)!important;cursor:pointer;transition:color var(--dur-base) var(--ease-out),transform var(--dur-fast) var(--ease-out)}
+.sgm>button.on{color:var(--cream)!important}
+.sgm:not(.sgr)>button.on{background:var(--forest)!important}
+.sgm>button:active{transform:scale(.97)}
+.sgm>.segind{position:absolute;z-index:0;top:4px;bottom:4px;left:0;width:0;border-radius:999px;background:var(--forest);pointer-events:none;transition:transform var(--dur-slow) var(--ease-out),width var(--dur-slow) var(--ease-out)}
+@media (prefers-reduced-motion:reduce){.sgm>.segind{transition:none}}

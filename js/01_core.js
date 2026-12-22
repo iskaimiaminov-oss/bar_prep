@@ -234,6 +234,39 @@ function countUp(root) {
   new MutationObserver(() => { if (!q) q = requestAnimationFrame(() => { q = 0; countUp(document); }); }).observe(document.documentElement, { childList: true, subtree: true });
 })();
 
+// ---- единый сегмент (с 22.12): у .sgm подсветка (.segind) едет под выбранную кнопку (.on).
+// Экран перерисовали — подсветка стартует с прошлого места (память по вкладке + подписям), поэтому едет и после перерисовки
+const sgMem = {};
+let sgRO = null;
+function segSync(root) {
+  (root || document).querySelectorAll('.sgm').forEach(el => {
+    let ind = el.querySelector(':scope>.segind');
+    if (!ind) {
+      ind = document.createElement('i'); ind.className = 'segind'; el.prepend(ind);
+      try { if (!sgRO) sgRO = new ResizeObserver(es => es.forEach(e => { const i = e.target.querySelector(':scope>.segind'); if (i) i.dataset.p = ''; segSync(e.target.parentNode || document); })); sgRO.observe(el); } catch (e) {}
+    }
+    const on = el.querySelector(':scope>button.on');
+    if (!on) { ind.style.opacity = '0'; ind.dataset.p = ''; return; }
+    const x = on.offsetLeft, w = on.offsetWidth;
+    if (!w) return;   // сегмент сейчас скрыт — расставим, когда появится
+    const pos = x + ':' + w;
+    if (ind.dataset.p === pos) return;
+    const key = (typeof tab !== 'undefined' ? tab : '') + '|' + [...el.querySelectorAll(':scope>button')].map(b => b.textContent.trim()).join('|');
+    const prev = ind.dataset.p || sgMem[key];
+    const put = p => { const [a, b] = p.split(':'); ind.style.transform = `translateX(${a}px)`; ind.style.width = b + 'px'; };
+    if (prev && prev !== pos && !calm()) { ind.style.transition = 'none'; put(prev); void ind.offsetWidth; ind.style.transition = ''; }
+    put(pos); ind.style.opacity = ''; ind.dataset.p = pos; sgMem[key] = pos;
+    if (!el.classList.contains('sgr')) el.classList.add('sgr');
+    if (el.scrollWidth > el.clientWidth + 1 && (x - 8 < el.scrollLeft || x + w + 8 > el.scrollLeft + el.clientWidth))   // длинный сегмент листается — выбранное держим на виду
+      el.scrollTo({ left: Math.max(0, x - (el.clientWidth - w) / 2), behavior: prev && !calm() ? 'smooth' : 'auto' });
+  });
+}
+(function () {
+  let q = 0;
+  new MutationObserver(() => { if (!q) q = requestAnimationFrame(() => { q = 0; segSync(document); }); })
+    .observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
+})();
+
 // ---- кнопка ждёт ответа бота (с 30.11): три прыгающие точки, кнопка неактивна ----
 // Общий механизм: запоминаем кнопку, которую нажали; если после нажатия пошёл запрос к боту (call/post) — пока он идёт,
 // на кнопке точки и второй раз нажать нельзя. Запросы подряд (сохранить → обновить экран) держат точки до конца

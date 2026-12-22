@@ -75,17 +75,17 @@ function bmEdView() {
   if (!x.fx) h += `<p class="sub">${esc(x.freqDef || x.freq)} — так задумано, частота не меняется</p>`;
   else {
     const opts = (x.custom ? [] : [['def', 'Как задумано: ' + x.freqDef]]).concat(BM_FREQ);
-    h += `<div class="chips">${opts.map(([k, l]) => chip('data-bmfreq', k, x.freqK === k, l)).join('')}</div>`;
+    h += `<div class="sgm">${opts.map(([k, l]) => chip('data-bmfreq', k, x.freqK === k, l)).join('')}</div>`;
     if (x.freqK === 'n') h += `<div class="form" style="max-width:200px"><label>Раз в сколько дней</label><input id="bmEvery" type="number" inputmode="numeric" min="1" max="60" value="${esc(x.every)}"></div><p class="sub">Считаем от сегодня</p>`;
     if (x.freqK === 'dows') h += `<div class="chips" style="margin-top:10px">${[1, 2, 3, 4, 5, 6, 7].map(w => chip('data-bmdow', w, x.dows.indexOf(w) >= 0, MG_WD[w])).join('')}</div>`;
   }
   h += `<h3>Куда и кому</h3>`;
   if (!x.custom) h += `<p class="sub">${esc(x.to)} — ${esc(x.who)}. Получателей встроенного сообщения бот выбирает сам</p>`;
   else {
-    h += `<div class="chips">${chip('data-bmto', 'group', x.toK === 'group', 'В группу')}${chip('data-bmto', 'dm', x.toK === 'dm', 'В личку')}</div>`;
+    h += `<div class="sgm">${chip('data-bmto', 'group', x.toK === 'group', 'В группу')}${chip('data-bmto', 'dm', x.toK === 'dm', 'В личку')}</div>`;
     if (x.toK === 'group' && !bmD.group) h += `<p class="sub">⚠️ Группа не подключена — сообщение придёт админу</p>`;
     if (x.toK === 'dm') {
-      h += `<div class="chips" style="margin-top:10px">${BM_WHO.map(([k, l]) => chip('data-bmwho', k, x.whoK === k, l)).join('')}</div>`;
+      h += `<div class="sgm" style="margin-top:10px">${BM_WHO.map(([k, l]) => chip('data-bmwho', k, x.whoK === k, l)).join('')}</div>`;
       if (x.whoK === 'shift') h += `<p class="sub">Те, кто по графику на смене в это время</p>`;
       if (x.whoK === 'ids') h += `<div class="chips" style="margin-top:10px">${bmD.people.map(p => chip('data-bmid', p.id, x.ids.indexOf(p.id) >= 0, p.name)).join('')}</div>`;
     }
@@ -206,7 +206,7 @@ function acEdView() {
   const isT = !!acEd.t, base = isT ? x.def : x.base;
   let h = isT ? `<h2>Шаблон ${stBadge(x.st)}</h2><p class="sub">Эти вкладки увидят все со статусом «${esc(ST_LABEL[x.st] || x.st)}». У кого стоят свои галочки — у них свои</p>`
     : `<h2 style="display:flex;align-items:center;gap:10px">${avaHtml(x.name)}${esc(x.name)}</h2>
-      <h3>Статус</h3><div class="chips">${ST_LIST.map(s => `<button class="chip ${x.status === s ? 'on' : ''}" data-acst="${esc(s)}">${esc(ST_LABEL[s])}</button>`).join('')}</div>
+      <h3>Статус</h3><div class="sgm">${ST_LIST.map(s => `<button class="chip ${x.status === s ? 'on' : ''}" data-acst="${esc(s)}">${esc(ST_LABEL[s])}</button>`).join('')}</div>
       <p class="sub">Тот же статус, что в «Команде». От него берётся шаблон вкладок${x.admin ? '. 🛡 Админ — поэтому по умолчанию видит и админские вкладки' : ''}${!x.id ? '. Не подключён к боту — галочки заработают, когда подключится' : ''}</p>`;
   h += `<h3>Вкладки</h3><div class="mgrow acrow"><div class="mgtxt"><b>Сегодня</b><span>есть у всех</span></div></div>`;
   h += d.tabs.map(([k, l]) => {
@@ -287,7 +287,7 @@ function mlView() {
   const all = (mlD && mlD.items) || [], secs = Object.keys(ML_SEC).filter(s => all.some(x => x.sec === s));
   const list = all.filter(x => !mlF || x.sec === mlF), shown = list.slice(0, 60 + mlMore);
   let h = `<h2>📜 Журнал изменений</h2><p class="sub">Кто, когда и что поменял в «Управлении»: сообщения бота, доступы к вкладкам, статусы, настройки графика. Хранятся последние 300 записей</p>`;
-  if (secs.length > 1) h += `<div class="chips">${[['', 'Все']].concat(secs.map(s => [s, ML_SEC[s] + ' ' + s])).map(([k, l]) => `<button class="chip ${mlF === k ? 'on' : ''}" data-mlf="${esc(k)}">${esc(l)}</button>`).join('')}</div>`;
+  if (secs.length > 1) h += `<div class="sgm">${[['', 'Все']].concat(secs.map(s => [s, ML_SEC[s] + ' ' + s])).map(([k, l]) => `<button class="chip ${mlF === k ? 'on' : ''}" data-mlf="${esc(k)}">${esc(l)}</button>`).join('')}</div>`;
   if (!shown.length) return card(h + `<div style="margin-top:8px">${emptyMini('Пока пусто — здесь появится всё, что поменяют в «Управлении»')}</div>`);
   let day = '';
   shown.forEach(x => {
@@ -308,7 +308,7 @@ let flD = null, flW = 4;
 function flView() {
   const d = flD, dd = s => s.slice(8, 10) + '.' + s.slice(5, 7), n = x => fmt(x);
   let h = `<h2>📊 Расход заготовок</h2><p class="sub">${dd(d.from)}–${dd(d.to)}. «Бар» — что ушло на баре; выдачи точкам, списания и морозилка — отдельно. Где по старым данным не понять, куда ушёл объём, — «не удалось определить», в совет такие дни не идут</p>
-    <div class="chips" style="margin-bottom:6px"><button class="chip ${flW === 1 ? 'on' : ''}" data-flw="1">Неделя</button><button class="chip ${flW === 4 ? 'on' : ''}" data-flw="4">4 недели</button></div>`;
+    <div class="sgm" style="margin:0 0 6px"><button class="chip ${flW === 1 ? 'on' : ''}" data-flw="1">Неделя</button><button class="chip ${flW === 4 ? 'on' : ''}" data-flw="4">4 недели</button></div>`;
   const rows = d.list.filter(x => x.bar || x.iss || x.waste || x.frz || x.thaw || x.unk || x.days);
   h += rows.length ? rows.map(x => `<div class="revrow"><div class="grow"><b>${esc(x.name)}</b>${x.arch ? ' <span class="tag-chk">архив</span>' : ''}
       <div class="olog">🍹 бар <b>${n(x.bar)}</b> ${esc(x.unit)}${x.iss ? ' · 📦 точкам ' + n(x.iss) : ''}${x.waste ? ' · 🗑 списано ' + n(x.waste) : ''}${x.frz ? ' · ❄️ в морозилку ' + n(x.frz) : ''}${x.thaw ? ' · разморозили ' + n(x.thaw) : ''}${x.unk ? ` · <span style="color:var(--danger)">❓ не удалось определить ${n(x.unk)} (${x.unkDays} дн.)</span>` : ''}</div>

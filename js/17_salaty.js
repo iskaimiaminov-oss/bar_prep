@@ -46,9 +46,9 @@ function salForm() {
     <label>Имя клиента<input id="saName" value="${esc(f.name)}" placeholder="Анастасия"></label>
     <label>Телефон<input id="saPhone" inputmode="tel" value="${esc(f.phone)}" placeholder="+998 90 123 45 67"></label>
     <div id="saItems">${salItemsHtml()}</div>
-    <label>Как получит</label><div class="chips">${chip('how', 'pickup', '🏃 Самовывоз')}${chip('how', 'delivery', '🚗 Доставка')}</div>
+    <label>Как получит</label><div class="sgm">${chip('how', 'pickup', '🏃 Самовывоз')}${chip('how', 'delivery', '🚗 Доставка')}</div>
     <label id="saAddrL" style="${f.how === 'delivery' ? '' : 'display:none'}">Адрес доставки<input id="saAddr" value="${esc(f.addr)}" placeholder="Улица, дом, квартира, ориентир"></label>
-    <label>Предоплата</label><div class="chips">${chip('pay', 'none', 'Нет')}${chip('pay', 'part', 'Частично')}${chip('pay', 'full', 'Полностью')}</div>
+    <label>Предоплата</label><div class="sgm">${chip('pay', 'none', 'Нет')}${chip('pay', 'part', 'Частично')}${chip('pay', 'full', 'Полностью')}</div>
     <label id="saPaidL" style="${f.pay === 'part' && shtPms(f.pm).length < 2 ? '' : 'display:none'}">Сколько внесли<input id="saPaid" inputmode="numeric" value="${esc(f.paid)}" placeholder="100 000"></label>
     <div id="saPmL" style="${f.pay && f.pay !== 'none' ? '' : 'display:none'}">${salPmHtml()}</div>
     <label>Комментарий к заказу<textarea id="saNoteO" rows="2" placeholder="Без лука, заправку отдельно…">${esc(f.noteO)}</textarea></label>

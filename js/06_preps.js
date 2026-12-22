@@ -203,7 +203,7 @@ function askLate() {
   wrap.innerHTML = `<div class="sheet"><div class="grab"></div><h2>📅 Варка задним числом</h2>
     <p class="sub" style="margin-top:4px">Забыл(а) отметить, что сварил(а)? Выбери заготовку, день и сколько вышло. Срок годности посчитается от этого дня. Можно за любой прошлый день</p>
     <label class="sub" style="display:block;margin-top:10px">Что сварил(а)<select id="lp" style="margin-top:6px"><option value="">— выбери заготовку —</option>${me.preps.map(p => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('')}</select></label>
-    <p class="sub" style="margin:12px 0 0">Когда сварил(а)</p><div class="seg" id="ld">${days.map((d, i) => `<button data-d="${d}" class="${i === 0 ? 'on st0' : ''}">${esc(lbl(d, i))}</button>`).join('')}<button data-d="pick">Другой день</button></div>
+    <p class="sub" style="margin:12px 0 0">Когда сварил(а)</p><div class="sgm" id="ld">${days.map((d, i) => `<button data-d="${d}" class="${i === 0 ? 'on st0' : ''}">${esc(lbl(d, i))}</button>`).join('')}<button data-d="pick">Другой день</button></div>
     <label class="sub" id="ldw" style="display:none;margin-top:8px">Дата варки<input type="date" id="ldi" max="${dAdd(today, -1)}" min="${dAdd(today, -365)}" value="${dAdd(today, -3)}" style="margin-top:6px;max-width:100%;box-sizing:border-box"></label>
     <p class="sub" id="lwarn" style="display:none;margin-top:8px;color:var(--warm)"></p>
     <div class="amount"><span>Итоговый выход</span><input id="lq" inputmode="decimal" placeholder="0"><b id="lu"></b></div>
@@ -315,7 +315,7 @@ Object.assign(views, {
       </div>`).join('');
     const lowSw = card(`<label class="switch" style="margin:0"><input type="checkbox" id="lowOn" ${cfg.lowOn !== false ? 'checked' : ''}> Почти пусто — меньше 0,15 кг/л (150 г/мл, но не больше 15% нормы): считать как пусто, варить с нуля и в 14:20 убрать остатки</label>`);
     const flt = `<div class="flt"><input id="prQ" type="search" placeholder="🔎 Найти заготовку" value="${esc(prQ)}"></div>
-      <div class="chips" style="margin-bottom:10px">${[['', 'Все'], ['notk', 'Без техкарты · ' + cnt.notk], ['noshelf', 'Без срока · ' + cnt.noshelf], ['arch', 'Архив · ' + cnt.arch]].map(([k, l]) => `<button class="chip ${prF === k ? 'on' : ''}" data-prf="${k}">${esc(l)}</button>`).join('')}</div>`;
+      <div class="sgm" style="margin:0 0 10px">${[['', 'Все'], ['notk', 'Без техкарты · ' + cnt.notk], ['noshelf', 'Без срока · ' + cnt.noshelf], ['arch', 'Архив · ' + cnt.arch]].map(([k, l]) => `<button class="chip ${prF === k ? 'on' : ''}" data-prf="${k}">${esc(l)}</button>`).join('')}</div>`;
     return lowSw + card(`<h2>Список заготовок</h2><p class="sub">Минимум — ниже этого нужно варить. Норма — до скольки варить (минимум не больше нормы). «Без срока» — нет срока ни в карточке, ни в техкарте. Удалять нельзя — только в архив: в истории и у партий название останется. Чек-лист закрытия — в «Управлении» → «🌙 Закрытие»</p>
       ${flt}${rows.trim() || emptyMini('Ничего не нашлось')}${prF === 'arch' ? '' : '<button class="btn soft" id="add">+ Добавить заготовку</button>'}`) +
       `<div class="dock"><button class="btn" id="save">Сохранить заготовки</button></div>`;

@@ -78,10 +78,10 @@ function cifHead() {
   if (cifPt !== 'rassvet') cifRep = 'sales';   // прогноз — только по кассе Рассвета
   const fc = cifRep === 'fc';
   return card(`<div class="cfhd"><div class="grow"><h2>📈 Цифры</h2><p class="sub">Данные из iiko — обновляются при каждом открытии</p></div><button class="btn soft cffbtn" id="cfFile">📄 Отчёт файлом</button></div>
-    <div class="cfkinds cfpts" role="tablist" aria-label="Точка">${CIF_PTS.map(([k, l]) => `<button role="tab" aria-selected="${k === cifPt}" class="${k === cifPt ? 'on' : ''}" data-cfpt="${k}">${l}</button>`).join('')}</div>
-    <div class="chips" style="margin-top:12px"><button class="chip ${fc ? '' : 'on'}" data-cfrep="sales">Продажи</button>${cifPt === 'rassvet' ? `<button class="chip ${fc ? 'on' : ''}" data-cfrep="fc">Прогноз</button>` : ''}</div>
-    ${fc ? `<div class="cfkinds cfpts">${CIF_FCK.map(([k, l]) => `<button class="${k === cifFc && !(k === 'day' && cifFcD) ? 'on' : ''}" data-cffc="${k}">${l}</button>`).join('')}</div>`
-      : `<div class="cfkinds">${CIF_KINDS.map(([k, l]) => `<button class="${k === cifKind ? 'on' : ''}" data-cfkind="${k}">${l}</button>`).join('')}</div>
+    <div class="sgm" style="margin-top:14px" role="tablist" aria-label="Точка">${CIF_PTS.map(([k, l]) => `<button role="tab" aria-selected="${k === cifPt}" class="${k === cifPt ? 'on' : ''}" data-cfpt="${k}">${l}</button>`).join('')}</div>
+    <div class="sgm" style="margin-top:10px"><button class="chip ${fc ? '' : 'on'}" data-cfrep="sales">Продажи</button>${cifPt === 'rassvet' ? `<button class="chip ${fc ? 'on' : ''}" data-cfrep="fc">Прогноз</button>` : ''}</div>
+    ${fc ? `<div class="sgm" style="margin-top:10px">${CIF_FCK.map(([k, l]) => `<button class="${k === cifFc && !(k === 'day' && cifFcD) ? 'on' : ''}" data-cffc="${k}">${l}</button>`).join('')}</div>`
+      : `<div class="sgm" style="margin-top:10px">${CIF_KINDS.map(([k, l]) => `<button class="${k === cifKind ? 'on' : ''}" data-cfkind="${k}">${l}</button>`).join('')}</div>
     ${cifStrip()}`}`);
 }
 // Лента дней / недель / месяцев (классы ленты из «На смене»: .dayhead .navb .strip .dchip)
@@ -95,7 +95,7 @@ function cifStrip() {
     return `<button class="dchip ${cls} ${k === cur ? 'on' : ''}" data-cfday="${k}"><small>${sm}</small><b>${b}</b></button>`;
   }).join('');
   return `<div class="dayhead cfdays"><button class="navb" id="cfPrev" aria-label="Назад">‹</button><div class="grow"><p class="sub" id="cfTitle" style="margin:0"></p></div><button class="navb" id="cfNext" aria-label="Вперёд">›</button></div>
-    <div class="strip" id="cfStrip">${chips}</div>`;
+    <div class="strip${cifKind === 'week' ? ' cfw' : ''}" id="cfStrip">${chips}</div>`;
 }
 function cifTitle() {
   const k = cifCur();
@@ -336,7 +336,7 @@ function cifFileSheet() {
   if (!cifF.to) { cifF.to = y; cifF.from = addD(y, -6); }
   closeSheet();
   const wrap = document.createElement('div'); wrap.className = 'sheet-bg'; wrap.id = 'sheet';
-  const seg = (name, list, cur) => `<div class="cfkinds cfpts cfseg" style="grid-template-columns:repeat(${list.length},1fr)">${list.map(([k, l]) => `<button class="${k === cur ? 'on' : ''}" data-${name}="${k}">${l}</button>`).join('')}</div>`;
+  const seg = (name, list, cur) => `<div class="sgm">${list.map(([k, l]) => `<button class="${k === cur ? 'on' : ''}" data-${name}="${k}">${l}</button>`).join('')}</div>`;
   const draw = () => {
     if (cifF.rep === 'sales' && cifF.pt === 'all') cifF.pt = cifPt === 'yandex' ? 'yandex' : 'rassvet';
     const pts = cifF.rep === 'cost' ? CIF_PTS.concat([['all', 'Обе']]) : CIF_PTS;
