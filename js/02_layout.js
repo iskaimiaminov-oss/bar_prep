@@ -233,10 +233,8 @@ if (!window.__tabsRp) {
 // ---- загрузка: скелетоны вместо пустоты, «медленный интернет», «нет связи — повторить» ----
 const netErr = e => !navigator.onLine || /failed to fetch|load failed|networkerror|network request|internet connection|json|unexpected token|<!doctype/i.test(String(e && e.message));   // только когда запрос не дошёл (или бот ответил не тем), а не любая ошибка
 const WIFI = '<svg class="wifi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path class="w3" d="M2.5 9a14 14 0 0 1 19 0"/><path class="w2" d="M5.5 12.5a9.5 9.5 0 0 1 13 0"/><path class="w1" d="M8.6 15.8a5 5 0 0 1 6.8 0"/><circle class="w0" cx="12" cy="19" r="1.2" fill="currentColor" stroke="none"/></svg>';
-function skel() {
-  const line = (w, h) => `<i class="sk" style="width:${w};height:${h || 12}px"></i>`;
-  const one = n => `<div class="card skc">${line('45%', 18)}${Array.from({ length: n }, (_, i) => `<div class="skrow"><i class="sk skdot"></i><div>${line(70 - i * 12 + '%')}${line(40 + i * 8 + '%', 10)}</div></div>`).join('')}</div>`;
-  return `<div class="skwrap" aria-busy="true" aria-label="Загружаю">${one(3)}${one(2)}<div class="slow">${WIFI}<span>Медленный интернет — ещё грузится…</span></div></div>`;
+function skel() {   // с 22.12: вместо скелетонов — «дышащая» птица Рассвета по центру; через 2 с тихая подпись, через 6 с — про медленный интернет
+  return `<div class="ldbird" aria-busy="true" aria-label="Загружаю"><i class="bird"></i><div class="slow"><span>Загружаю…</span></div></div>`;
 }
 function netCard(e) {
   const off = netErr(e);
@@ -276,7 +274,10 @@ async function render() {
   const slow = setTimeout(() => {
     if (my !== render.seq) return;
     main.innerHTML = skel();
-    slow2 = setTimeout(() => { const s = main.querySelector('.slow'); if (s && my === render.seq) s.classList.add('show'); }, 4500);
+    slow2 = setTimeout(() => {
+      const s = main.querySelector('.slow'); if (!s || my !== render.seq) return; s.classList.add('show');
+      slow2 = setTimeout(() => { if (my === render.seq && s.isConnected) s.innerHTML = WIFI + '<span>Медленный интернет — ещё грузится…</span>'; }, 4000);
+    }, 2000);
   }, 120);
   let body = '';
   try { body = await views[tab](); } catch (e) { body = netCard(e); }
