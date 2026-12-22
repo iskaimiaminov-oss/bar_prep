@@ -501,6 +501,9 @@
   .grctime input[type=time]{width:84px;min-height:40px;box-sizing:border-box;border:1.5px solid transparent;background:var(--cream);color:inherit;border-radius:12px;padding:8px 6px;outline:none;font:inherit;font-size:16px;font-variant-numeric:tabular-nums;text-align:center}
   .grctime input[type=time]:focus{border-color:var(--olive);background:var(--focus)}
   .grctime input[type=time]::-webkit-calendar-picker-indicator{display:none}
+  .grctime input[type=time]:disabled{opacity:.5}
+  .grcdot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--olive);margin-right:6px;vertical-align:middle}
+  .sheet .sgm{margin:12px 0}
   #grcTBar[hidden],#grcTDef[hidden]{display:none}
   .grctg{display:flex;gap:10px;align-items:flex-start;padding:8px 0;font-size:15px}
   .grctg input{width:20px;height:20px;flex:0 0 auto;margin-top:1px}

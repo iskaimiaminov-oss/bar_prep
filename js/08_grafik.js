@@ -224,7 +224,10 @@ function grCfgView() {
       <h3>Смены по дням недели</h3><p class="sub">Нажми на клетку — слово меняется по кругу: <b>можно</b> — ставит обычно · <b>реже</b> — можно, но лучше другого · <b>редко</b> — только если есть дыра · <b>очень редко</b> — самый крайний случай · <b>нельзя</b> — никогда</p>
       <table class="grcgrid"><tr><th></th>${GRC_SH.map(x => `<th>${x[1]}</th>`).join('')}</tr>${cells}</table>
       <button class="btn soft" id="grcByLv">Заполнить как обычно у уровня «${GRC_LV[p.level] || '—'}»</button>
+      ${c.times ? `<h3>⏰ Время смен</h3><p class="sub">Своё время — только у этого человека. У открытия меняется конец, у закрытия — начало</p>
+      <div class="grlist2">${GRC_TS.map(([cd, nm]) => { const own = grcOwn(p.t, cd); return `<div class="grrow grcp" data-grcot="${cd}"><div class="grday"><b>${own ? '<i class="grcdot"></i>' : ''}${nm}</b><span>${esc(grcTLine(p.t, cd, c.times))}</span></div><span class="grbtn">›</span></div>`; }).join('')}</div>` : ''}
       <h3>Ещё</h3>
+      ${p.pt ? `<label class="grctg"><input type="checkbox" id="grcWe" ${p.we ? 'checked' : ''}> В Рассвете только сб/вс (будни — на точке)</label>` : ''}
       <label class="grctg"><input type="checkbox" id="grcFull" ${p.full ? 'checked' : ''}> Можно фулл (утро + закрытие), только если иначе никак</label>
       ${p.level === 'T' ? `<label class="grctg"><input type="checkbox" id="grcWeE" ${p.weE ? 'checked' : ''}> Стажёру можно закрывать в пт–вс</label>` : ''}
       <label class="grctg"><input type="checkbox" id="grcSkip" ${p.skip ? 'checked' : ''}> Не ставить в график (бот его пропускает)</label>
@@ -242,8 +245,71 @@ function grCfgView() {
     ${!grCfgNeed && ['mWk', 'mWe', 'eWk', 'eWe', 'mid'].some(k => m.need[k] !== m.def[k]) ? `<button class="btn soft" id="grcNDef">Вернуть как было (${m.def.mWk} / ${m.def.mWe} / ${m.def.eWk} / ${m.def.eWe} / середина ${m.def.mid})</button>` : ''}`);
   if (c.times) out += grcTimesCard(c);
   out += card(`<h2>🧑‍🍳 Сотрудники</h2><p class="sub">Нажми на человека: уровень, с какого числа выходит, какие смены и в какие дни можно</p>
-    <div class="grlist2">${c.ppl.map((x, i) => `<div class="grrow grcp" data-grcp="${i}"><div class="grday"><b>${esc(x.name)}</b><span>${[GRC_LV[x.level] || '⚠️ без уровня — бот не ставит', x.skip ? '🚫 не в графике' : '', x.from ? '🗓 с ' + grcDm(x.from) : '', x.full ? 'фулл можно' : '', x.custom ? '✏️ свои правила' : ''].filter(Boolean).join(' · ')}</span></div><span class="grbtn">›</span></div>`).join('')}</div>`);
+    <div class="grlist2">${c.ppl.map((x, i) => `<div class="grrow grcp" data-grcp="${i}"><div class="grday"><b>${esc(x.name)}</b><span>${[GRC_LV[x.level] || '⚠️ без уровня — бот не ставит', x.skip ? '🚫 не в графике' : '', x.from ? '🗓 с ' + grcDm(x.from) : '', x.full ? 'фулл можно' : '', x.custom ? '✏️ свои правила' : '', GRC_TS.some(([cd]) => grcOwn(x.t, cd)) ? '⏰ своё время' : '', x.we ? '📅 только сб/вс' : x.pt ? '📍 на точке, в график не ставится' : ''].filter(Boolean).join(' · ')}</span></div><span class="grbtn">›</span></div>`).join('')}</div>`);
   return out;
+}
+// Своё время человека (с @179): p.t = { M: {wk, we, d: {1..7}}, Mid, E } — пары ['с', 'до']; у открытия начало пустое, у закрытия — конец
+const GRC_WD2 = ['', 'пн', 'вт', 'ср', 'чт', 'пт', 'сб', 'вс'];
+const grcOwn = (t, cd) => { const s = t && t[cd]; return !!(s && (s.wk || s.we || (s.d && Object.keys(s.d).length))); };
+const grcFull = (x, cd, gen) => [cd === 'M' ? gen[0] : x[0], cd === 'E' ? gen[1] : x[1]];   // защищённая сторона — общее время
+const grcPart = (x, cd) => cd === 'M' ? 'до ' + grcTxt([x[1]]) : cd === 'E' ? 'с ' + grcTxt([x[0]]) : grcTxt(x);
+function grcTLine(t, cd, times) {
+  const s = t && t[cd], g = times;
+  if (!grcOwn(t, cd)) { const a = grcTxt(g.wk[cd]), b = grcTxt(g.we[cd]); return 'как у всех ' + (a === b ? a : 'пн–чт ' + a + ', пт–вс ' + b); }
+  const out = [];
+  if (s.wk && s.we && grcPart(s.wk, cd) === grcPart(s.we, cd)) out.push(grcPart(s.wk, cd));
+  else { if (s.wk) out.push('пн–чт ' + grcPart(s.wk, cd)); if (s.we) out.push('пт–вс ' + grcPart(s.we, cd)); }
+  Object.keys(s.d || {}).sort().forEach(w => out.push(GRC_WD2[w] + ' ' + grcPart(s.d[w], cd)));
+  return 'своё: ' + out.join(', ');
+}
+// Нижнее окно «Время смены» одного человека: как у всех / своё (все дни: пн–чт и пт–вс, или только в отдельные дни)
+function grcOpenT(cd) {
+  const p = grCfgP, g = grCfgD.times, nm = (GRC_TS.find(x => x[0] === cd) || [])[1], s0 = (p.t || {})[cd] || {};
+  const genOf = w => g[w > 4 ? 'we' : 'wk'][cd];
+  const st = { own: grcOwn(p.t, cd), days: !!(s0.d && Object.keys(s0.d).length) && !s0.wk && !s0.we, wk: grcFull(s0.wk || g.wk[cd], cd, g.wk[cd]), we: grcFull(s0.we || g.we[cd], cd, g.we[cd]), d: {} };
+  Object.keys(s0.d || {}).forEach(w => { st.d[w] = grcFull(s0.d[w], cd, genOf(+w)); });
+  const row = (id, lbl, x, gen) => `<div class="grctime"><div class="grday"><b>${lbl}</b><span>у всех ${grcTxt(gen)}${cd === 'E' && grcMin(gen[1]) <= grcMin(gen[0]) ? ' 🌙' : ''}</span></div>
+    <label><span>с</span><input type="time" data-grcot2="${id}:0" value="${grcHm(x[0])}" ${cd === 'M' ? 'disabled' : ''}></label><label><span>до</span><input type="time" data-grcot2="${id}:1" value="${grcHm(x[1])}" ${cd === 'E' ? 'disabled' : ''}></label></div>`;
+  closeSheet();
+  const wrap = document.createElement('div'); wrap.className = 'sheet-bg'; wrap.id = 'sheet';
+  const draw = () => {
+    wrap.innerHTML = `<div class="sheet"><div class="grab"></div><h2>⏰ ${nm} — ${esc(p.name)}</h2>
+      <p class="sub" style="margin-top:4px">${cd === 'M' ? 'Начало — когда открывается бар, меняется только конец' : cd === 'E' ? 'Конец — когда закрывается бар, меняется только начало' : 'Любое время, пока бар работает'}</p>
+      <div class="sgm"><button class="${st.own ? '' : 'on'}" data-grcow="0">Как у всех</button><button class="${st.own ? 'on' : ''}" data-grcow="1">Своё</button></div>
+      ${!st.own ? `<p class="sub">${esc(grcTLine(null, cd, g))}</p>` : `
+        <div class="sgm"><button class="${st.days ? '' : 'on'}" data-grcod="0">Все дни</button><button class="${st.days ? 'on' : ''}" data-grcod="1">Только в эти дни</button></div>
+        ${!st.days ? `<div class="grctimes">${row('wk', 'Пн–Чт', st.wk, g.wk[cd])}${row('we', 'Пт–Вс', st.we, g.we[cd])}</div>` : `
+          <div class="grcchips">${[1, 2, 3, 4, 5, 6, 7].map(w => `<button class="grbtn ${st.d[w] ? 'on' : ''}" data-grcodw="${w}">${GRC_WD[w]}</button>`).join('')}</div>
+          <p class="sub">В остальные дни — как у всех</p>
+          <div class="grctimes">${Object.keys(st.d).sort().map(w => row(w, GRC_WD[w], st.d[w], genOf(+w))).join('')}</div>`}`}
+      <button class="btn" id="grcOtOk">Готово</button><button class="btn soft" id="closeSheet">Отмена</button></div>`;
+    wrap.querySelector('#closeSheet').onclick = closeSheet;
+    wrap.querySelectorAll('[data-grcow]').forEach(b => b.onclick = () => { st.own = b.dataset.grcow === '1'; draw(); });
+    wrap.querySelectorAll('[data-grcod]').forEach(b => b.onclick = () => { st.days = b.dataset.grcod === '1'; draw(); });
+    wrap.querySelectorAll('[data-grcodw]').forEach(b => b.onclick = () => { const w = b.dataset.grcodw; if (st.d[w]) delete st.d[w]; else st.d[w] = (w > 4 ? st.we : st.wk).slice(); try { tg.HapticFeedback.selectionChanged(); } catch (e) {} draw(); });
+    wrap.querySelectorAll('[data-grcot2]').forEach(inp => inp.oninput = inp.onchange = () => { const [id, i] = inp.dataset.grcot2.split(':'); (id === 'wk' || id === 'we' ? st[id] : st.d[id])[i] = inp.value; });
+    wrap.querySelector('#grcOtOk').onclick = () => {
+      const t = p.t = p.t || {};
+      if (!st.own) { delete t[cd]; closeSheet(); return render(); }
+      const pairs = st.days ? Object.keys(st.d).map(w => [w, st.d[w], genOf(+w)]) : [['wk', st.wk, g.wk[cd]], ['we', st.we, g.we[cd]]], r = {};
+      for (const [id, x, gen] of pairs) {   // то же, что проверит бот
+        const lb = id === 'wk' ? 'пн–чт' : id === 'we' ? 'пт–вс' : GRC_WD2[id], a = grcMin(cd === 'M' ? gen[0] : x[0]), b0 = grcMin(cd === 'E' ? gen[1] : x[1]);
+        if (a == null || b0 == null) return toast('Заполни время: ' + lb);
+        const open = grcMin(g[(id === 'we' || id > 4) ? 'we' : 'wk'].M[0]); let b = b0; if (cd === 'E' && b <= a) b += 1440;
+        if (b <= a) return toast(lb + ': конец раньше начала');
+        if (cd !== 'M' && a < open) return toast(lb + ': не раньше открытия бара');
+        const v = [cd === 'M' ? '' : grcHm(x[0]), cd === 'E' ? '' : grcHm(x[1])];
+        if (grcHm(cd === 'M' ? gen[0] : x[0]) === grcHm(gen[0]) && grcHm(cd === 'E' ? gen[1] : x[1]) === grcHm(gen[1])) continue;   // как у всех — не храним
+        if (st.days) (r.d = r.d || {})[id] = v; else r[id] = v;
+      }
+      if (st.days && !Object.keys(st.d).length) return toast('Выбери дни');
+      if (r.wk || r.we || r.d) t[cd] = r; else delete t[cd];
+      haptic('success'); closeSheet(); render();
+    };
+  };
+  draw();
+  wrap.onclick = e => { if (e.target === wrap) closeSheet(); };
+  document.body.appendChild(wrap);
 }
 function grcTimesCard(c) {
   const t = grCfgT || c.times, g = grcTG, def = c.timesDef || c.times;
@@ -309,7 +375,7 @@ function grCfgBind() {
   const tdf = $('grcTDef'); if (tdf) tdf.onclick = async () => { const d = grCfgD.timesDef; if (d && await confirmBox('Вернуть время смен как было? Пн–Чт: ' + GRC_TS.map(([c, n]) => n.toLowerCase() + ' ' + grcTxt(d.wk[c])).join(', ') + '. Пт–Вс: ' + GRC_TS.map(([c, n]) => n.toLowerCase() + ' ' + grcTxt(d.we[c])).join(', '))) { const y = window.scrollY; if (await save(tdf, { times: d }, 'Вернул как было')) grcGo(y); } };
   document.querySelectorAll('[data-grcp]').forEach(r => r.onclick = () => { grcY.list = window.scrollY; grCfgP = JSON.parse(JSON.stringify(grCfgD.ppl[Number(r.dataset.grcp)])); render.toTop = true; render(); window.scrollTo(0, 0); });
   const p = grCfgP; if (!p) return;
-  const keep = () => { const f = $('grcFrom'); if (f) p.from = f.value; [['grcFull', 'full'], ['grcWeE', 'weE'], ['grcSkip', 'skip']].forEach(([id, k]) => { const el = $(id); if (el) p[k] = el.checked; }); };
+  const keep = () => { const f = $('grcFrom'); if (f) p.from = f.value; [['grcFull', 'full'], ['grcWeE', 'weE'], ['grcSkip', 'skip'], ['grcWe', 'we']].forEach(([id, k]) => { const el = $(id); if (el) p[k] = el.checked; }); };
   document.querySelectorAll('[data-grclv]').forEach(b => b.onclick = () => { keep(); p.level = b.dataset.grclv; render(); });
   document.querySelectorAll('[data-grcc]').forEach(b => b.onclick = () => {
     keep(); const [w, s] = b.dataset.grcc.split(':'), g = p.grid[w] = p.grid[w] || {}, nv = GRC_NEXT[grcState(g[s])];
@@ -317,12 +383,13 @@ function grCfgBind() {
     try { tg.HapticFeedback.selectionChanged(); } catch (e) {}
     render();
   });
+  document.querySelectorAll('[data-grcot]').forEach(r => r.onclick = () => { keep(); grcOpenT(r.dataset.grcot); });
   const fx = $('grcFromX'); if (fx) fx.onclick = () => { keep(); p.from = ''; render(); };
   const bl = $('grcByLv'); if (bl) bl.onclick = () => { keep(); if (!grCfgD.lv[p.level]) return toast('Сначала выбери уровень'); p.grid = JSON.parse(JSON.stringify(grCfgD.lv[p.level])); render(); };
   const pn = $('grcPNo'); if (pn) pn.onclick = () => { grCfgP = null; grcGo(grcY.list); };
   const ps = $('grcPSave'); if (ps) ps.onclick = async () => {
     keep(); if (!p.level) return toast('Выбери уровень');
-    if (await save(ps, { person: { name: p.name, key: p.key, level: p.level, from: p.from, skip: p.skip, full: p.full, weE: p.weE, grid: p.grid } }, 'Сохранил — учту при следующем «Составить» ✅')) { grCfgP = null; grcGo(grcY.list); }
+    if (await save(ps, { person: { name: p.name, key: p.key, level: p.level, from: p.from, skip: p.skip, full: p.full, weE: p.weE, grid: p.grid, t: p.t || {}, we: p.pt ? !!p.we : undefined } }, 'Сохранил — учту при следующем «Составить» ✅')) { grCfgP = null; grcGo(grcY.list); }
   };
   const pr = $('grcPReset'); if (pr) pr.onclick = async () => { if (await confirmBox('Вернуть правила «' + p.name + '» как были? Уровень останется')) { if (await save(pr, { reset: p.name }, 'Вернул как было')) { grCfgP = null; grcGo(grcY.list); } } };
 }
