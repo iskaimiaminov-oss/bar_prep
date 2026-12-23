@@ -120,7 +120,7 @@ Object.assign(binds, {
   mgmt() {
     const $ = id => document.getElementById(id);
     frzBind();
-    document.querySelectorAll('[data-mgsub]').forEach(b => b.onclick = () => { if (mgSub === b.dataset.mgsub) return; mgSub = b.dataset.mgsub; flD = null; atD = null; clEd = null; bmEd = null; acEd = null; acD = null; grCfgD = null; grCfgP = null; grCfgNeed = null; grCfgT = null; mlD = null; mlF = ''; mlMore = 0; toD = null; render(); });
+    document.querySelectorAll('[data-mgsub]').forEach(b => b.onclick = () => { if (mgSub === b.dataset.mgsub) return; mgSub = b.dataset.mgsub; flD = null; atD = null; clEd = null; bmEd = null; acEd = null; acD = null; grCfgD = null; grCfgP = null; grCfgS = null; mlD = null; mlF = ''; mlMore = 0; toD = null; render(); });
     if (mgSub === 'ppl' && acD) return acBind();
     if (mgSub === 'tabs' && toD) return toBind();
     if (mgSub === 'gr' && grCfgD) return grCfgBind();
