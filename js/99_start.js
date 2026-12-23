@@ -61,6 +61,15 @@ function initPull() {
   });
 }
 
+// Кнопка бота «➕ Позвать на смену»: адрес с &go=fc&day=… — сразу «Цифры → Прогноз» на этот день (прошёл — на завтра). Нет доступа к «Цифрам» — обычный вход
+function goLink() {
+  const q = new URLSearchParams(location.search), d = q.get('day') || '';
+  if (q.get('go') !== 'fc' || !tabsOpen().some(x => x[0] === 'cifry')) return;
+  const t = cifToday();
+  cifPt = 'rassvet'; cifRep = 'fc'; cifFc = 'day'; cifFcD = /^\d{4}-\d{2}-\d{2}$/.test(d) && d >= t && d !== addD(t, 1) ? d : null;
+  tab = 'cifry';
+}
+
 (async function init() {
   const fail = (ic, t, s) => app.innerHTML = `<main style="padding-top:40px">${empty(ic, t, s)}</main>`;
   if (!tg || !tg.initData) return fail('📱', 'Открой через бота', 'Приложение работает только внутри Телеграма.');
@@ -80,6 +89,7 @@ function initPull() {
     if (restored) tab = 'count';
     if (restored && me.closed && draftNoDates()) { draft = {}; checks.clear(); photos = []; clearDraft(); restored = false; }   // правка без дат (до 27.11) — выбрасываем, смена закрыта как была
     else if (restored && me.closed) countReopen = true;   // начатая правка после закрытия — сразу в форму
+    if (!restored) goLink();
     render();
     prefetch();
     if (restored) setTimeout(() => toast('Черновик закрытия восстановлен ✍️'), 400);
