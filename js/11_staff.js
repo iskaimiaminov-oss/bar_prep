@@ -67,11 +67,11 @@ Object.assign(views, {
     const hasGr = tabsOpen().some(x => x[0] === 'grafik');
     const work = [];
     if (w) work.push(pfRow('hrs', 'Смены за месяц', w.shifts ? `${pfShifts(w.shifts)} · ${pfH(w.hours)}` : 'нет', 'hrs'));
-    if (mine && hasGr) work.push(pfRow('vac', 'Запрос на отпуск', '', 'vac'));
+    if (mine && hasGr) work.push(pfRow('vac', 'Запрос на отпуск', pfVacVal(), 'vac'));
     if (w) work.push(pfRow('own', 'Моё время смен', w.own ? 'своё' : 'как у всех', 'own'));
     work.push(pfRow('ach', 'Достижения', `${got} из ${c.badges.length}`, 'ach'));
     const set = mine ? [pfRow('thm', 'Тема', THEME_LBL[themePref()], 'thm')].concat(tabsList().length > 1 ? [pfRow('tabs', 'Порядок вкладок', me.tabOrder ? 'свой' : 'обычный', 'tabs')] : []) : [];
-    const help = mine ? [pfRow('vid', 'Видео-обучение', '', 'vid'), pfRow('msg', 'Написать админу', '', 'msg')] : [];
+    const help = mine ? [pfRow('vid', 'Инструкция и видео', '', 'vid'), pfRow('msg', 'Написать админу', '', 'msg')] : [];
     return top + pfSec(mine ? 'Моя работа' : 'Работа', work) + pfSec('Настройки', set) + pfSec('Помощь', help);
   },
 
@@ -137,6 +137,44 @@ function pfMsg() {
   };
 }
 
+// «🏖 Запрос на отпуск» (с 23.12 — здесь, раньше карточка в «Графике»). Решает главный админ или Роман — кто первый, их кнопки остались в «Графике»
+const pfVacVal = () => ((grD || {}).vacs || []).some(x => x.st === 'wait') ? 'ждёт решения' : '';
+async function pfVac() {
+  const V = grVac || (grVac = { t: 'o', from: '', to: '', c: '' }), today = new Date(Date.now() + 5 * 3600e3).toISOString().slice(0, 10);
+  const dmS = s => s.slice(8, 10) + '.' + s.slice(5, 7);
+  const wrap = pfSheet(`<h2>Запрос на отпуск</h2><p class="sub" style="margin-top:4px">Выбери даты и напиши, по какому поводу. Подтвердит админ или Роман — бот впишет отпуск в график и не поставит тебя на смены</p>
+    <div class="sgm">${[['o', '🏖 Отпуск'], ['b', '🤒 Больничный']].map(([k, l]) => `<button data-grvt="${k}" class="${V.t === k ? 'on' : ''}">${l}</button>`).join('')}</div>
+    <div class="form two"><label>С<input type="date" id="grVFrom" min="${today}" value="${esc(V.from)}"></label><label>По<input type="date" id="grVTo" min="${today}" value="${esc(V.to)}"></label></div>
+    <div class="form"><label>Комментарий<textarea id="grVC" rows="2" maxlength="200" placeholder="Например: свадьба брата, еду домой">${esc(V.c)}</textarea></label></div>
+    <button class="btn" id="grVSend">Отправить на подтверждение</button><div id="grVMine"></div>`);
+  const $ = s => wrap.querySelector(s);
+  // черновик держим в grVac: закрыл окно, не отправив, — набранное останется
+  [['from', '#grVFrom'], ['to', '#grVTo'], ['c', '#grVC']].forEach(([k, s]) => { $(s).oninput = $(s).onchange = e => { V[k] = e.target.value; }; });
+  wrap.querySelectorAll('[data-grvt]').forEach(b => b.onclick = () => { V.t = b.dataset.grvt; wrap.querySelectorAll('[data-grvt]').forEach(x => x.className = x === b ? 'on' : ''); });
+  const ST = x => x.st === 'ok' ? '✅ Одобрено' + (x.by ? ' · ' + esc(x.by) : '') : x.st === 'no' ? '❌ Отказано' + (x.by ? ' · ' + esc(x.by) : '') : '⏳ Ждёт решения';
+  const mine = () => {
+    const l = (grD || {}).vacs || [];
+    $('#grVMine').innerHTML = l.length ? '<h3>Мои заявки</h3>' + l.map(x => `<div class="revrow${x.st === 'wait' ? ' attn' : ''}"><div class="grow"><b>${x.t === 'b' ? '🤒 Больничный' : '🏖 Отпуск'} · ${esc(x.from === x.to ? dmS(x.from) : dmS(x.from) + '–' + dmS(x.to))}</b>
+      ${x.c ? `<div class="olog">💬 «${esc(x.c)}»</div>` : ''}<div>${ST(x)}</div></div></div>`).join('') : '';
+    const r = document.querySelector('[data-pf="vac"]'); if (r) { const v = r.querySelector('.pfv'); if (v) v.remove(); if (pfVacVal()) r.querySelector('.pft').insertAdjacentHTML('afterend', `<span class="pfv">${pfVacVal()}</span>`); }
+  };
+  $('#grVSend').onclick = async e => {
+    if (!V.from) return toast('Выбери, с какого числа');
+    if (V.to && V.to < V.from) return toast('Конец раньше начала');
+    if (!V.c.trim()) return toast('Напиши, по какому поводу');
+    const b = e.target; b.disabled = true;
+    try {
+      grD = await call('grVac', { t: V.t || 'o', from: V.from, to: V.to || V.from, c: V.c.trim(), needC: 1 });
+      grVac = null; haptic('success'); toast(grD.msg || 'Отправил на подтверждение 📨');
+      if (wrap.isConnected) pfVac(); else if (tab === 'profile') render();   // пустая форма, новая заявка — в «Моих заявках»
+    } catch (er) { toast(er.message); b.disabled = false; }
+  };
+  mine();
+  // свежий статус заявок: пока человек не заходил, их могли решить
+  try { const r = await call('grafik'); if (grVac !== V) return; grD = r; mine(); }
+  catch (e) { if (!grD) $('#grVMine').innerHTML = '<p class="sub">Не удалось загрузить твои заявки — проверь интернет</p>'; }
+}
+
 Object.assign(views, {
   async staff() {
     await getCfg();
@@ -177,8 +215,7 @@ Object.assign(binds, {
   profile() {
     const s = document.getElementById('cardWho');
     if (s) s.onchange = () => { cardName = s.value === me.name ? null : s.value; cardData = null; render(); };
-    const go = { hrs: pfHours, own: pfOwn, ach: pfAch, thm: pfTheme, tabs: pfTabs, msg: pfMsg, vid: openHelp,
-      vac: () => { tab = 'grafik'; render.toTop = true; render().then(() => { const h = [...document.querySelectorAll('#main h2')].find(x => /отпуск/i.test(x.textContent)); if (h) h.scrollIntoView({ behavior: 'smooth', block: 'start' }); }); } };
+    const go = { hrs: pfHours, own: pfOwn, ach: pfAch, thm: pfTheme, tabs: pfTabs, msg: pfMsg, vid: openHelp, vac: pfVac };
     document.querySelectorAll('[data-pf]').forEach(b => b.onclick = () => { try { tg.HapticFeedback.selectionChanged(); } catch (e) {} (go[b.dataset.pf] || (() => {}))(); });
   },
 });

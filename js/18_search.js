@@ -82,7 +82,7 @@ function srSections() {
   tabsOpen().forEach(([k]) => { if (k !== 'order') add(tabName(k), 'Вкладка', SR_TABW[k] || '', k); });
   if (srCan('cash')) add('Касса и конверт', 'Наличные', 'деньги', 'cash');
   if (srCan('events')) add('Брони столов', 'События', 'бронь гости', 'events', null, /брон/i);
-  if (srCan('grafik')) add('Запрос на отпуск', 'График', 'больничный отдых', 'grafik', null, /отпуск/i);
+  if (srCan('grafik')) add('Запрос на отпуск', 'Профиль', 'больничный отдых', 'profile', () => { cardName = null; cardData = null; }, pfVac);
   if (srCan('fridge')) add('Морозилка', 'Холодильник', 'заморозка замороженное', 'fridge', null, /мороз/i);
   if (srCan('cifry')) {
     add('Продажи', 'Цифры', 'выручка чеки средний чек оплаты', 'cifry', () => { cifRep = 'sales'; });
@@ -90,6 +90,7 @@ function srSections() {
     add('Закуп', 'Цифры', 'поставщики заказать продукты склад', 'cifry', () => { cifRep = 'order'; });
   }
   if (srCan('mgmt')) MG_SUBS.forEach(([k, l]) => add(l.replace(/^\S+\s/, ''), 'Управление', SR_MGW[k] || '', 'mgmt', () => { mgSub = k; }));
+  add('Инструкция и видео', 'Профиль', 'обучение помощь как пользоваться', 'profile', () => { cardName = null; cardData = null; }, openHelp);
   add('Профиль', 'Мои смены, часы и достижения', 'мой я тема темная светлая написать админу значки', 'profile', () => { cardName = null; cardData = null; });
   return L.map(x => ({ g: 'sec', ico: tabIco(x.k), t: x.t, sub: x.sub, tw: srW(x.t), xw: srW(x.w), go: () => srGo(x.k, x.pre, x.h) }));
 }
@@ -245,13 +246,14 @@ function srClick(e) {
 }
 
 // ---- переходы ----
-async function srGo(k, pre, to) {   // to — к чему прокрутить: заголовок (regexp) или название строки
+async function srGo(k, pre, to) {   // to — к чему прокрутить: заголовок (regexp) или название строки; функция — открыть окно (отпуск, инструкция)
   if (k !== 'profile' && !srCan(k)) return;
   if (pre) pre();
   tab = k; lastResult = null; render.toTop = true;
   srClose(false); window.scrollTo(0, 0);
   await render();
   if (!to || tab !== k) return;
+  if (typeof to === 'function') return to();
   const main = document.getElementById('main'); if (!main) return;
   const n = typeof to === 'string' ? norm2(to) : '';
   const all = [...main.querySelectorAll(n ? '*' : 'h2,h3,summary')].filter(x => n ? norm2(x.textContent).indexOf(n) >= 0 : to.test(x.textContent));

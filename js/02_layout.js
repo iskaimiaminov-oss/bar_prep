@@ -3,9 +3,8 @@ const LOOP = `<svg class="loop" viewBox="0 0 200 200" fill="none" stroke="#F2F5C
 
 function header() {
   const first = String(me.name || '').split(' ')[0];
-  // справа сверху: «?» — инструкция, кружок с буквой — профиль (у точек Яндекс/Узум их нет)
+  // справа сверху: кружок с буквой — профиль, инструкция — внутри него (у точек Яндекс/Узум профиля нет)
   const acts = me.orderer && !me.isAdmin ? '' : `<div class="hero-acts">
-      <button class="hbtn" id="helpBtn" aria-label="Инструкция">?</button>
       <button class="hbtn me ${tab === 'profile' ? 'on' : ''}" id="meBtn" aria-label="Профиль" style="${AVATARS[me.name] ? `background:url('${AVATARS[me.name]}') center/cover;color:transparent` : ''}">${esc(String(me.name || '?')[0])}</button></div>`;
   return `<div class="hero">${LOOP}${acts}
     <div class="brand"><img class="logo" src="${LOGO}" alt=""><div><h1>Рассвет</h1><p>Твоя любимая кофейня🫶</p></div></div>
@@ -267,7 +266,6 @@ async function render() {
   if (keep) app.style.minHeight = app.offsetHeight + 'px';
   app.innerHTML = header() + srPill() + `<main id="main"></main>`;
   drawTabbar(tl0); netBanner(); srBind();   // srPill, srBind — строка поиска (18_search.js)
-  const hb = document.getElementById('helpBtn'); if (hb) hb.onclick = openHelp;
   const mb = document.getElementById('meBtn'); if (mb) mb.onclick = () => { if (tab === 'profile') return; tab = 'profile'; render(); window.scrollTo(0, 0); };
   const main = document.getElementById('main');
   let slow2 = 0;

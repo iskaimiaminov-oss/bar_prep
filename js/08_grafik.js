@@ -38,19 +38,8 @@ Object.assign(views, {
         ${mineD && mineD.done ? `<p class="sub" style="margin-top:10px">✅ Записано: ${mineD.d.length ? mineD.d.map(dmS).join(', ') : 'без пожеланий'}</p>` : ''}`) + zForm;
     } else if (r && !r.open && !d.isAdmin) out += empty('🗓', 'Сбор выходных закончен', `Пожелания на ${dmS(r.from)}–${dmS(r.to)} собраны — скоро будет график`);
     else if (!d.isAdmin) out += empty('🗓', 'Сейчас сбор выходных не идёт', 'Когда админ начнёт составлять график, бот пришлёт сообщение — отметишь дни здесь или кнопками в чате');
-    // «🏖 Запрос на отпуск» — всегда, всем, у кого есть вкладка (с 01.12). Решает главный админ или Роман — кто первый
-    if (!pv) {
-      const V = grVac || (grVac = { t: 'o', from: '', to: '', c: '' }), today = new Date(Date.now() + 5 * 3600e3).toISOString().slice(0, 10);
-      const ST = x => x.st === 'ok' ? '✅ Одобрено' + (x.by ? ' · ' + esc(x.by) : '') : x.st === 'no' ? '❌ Отказано' + (x.by ? ' · ' + esc(x.by) : '') : '⏳ Ждёт решения';
-      const mineV = (d.vacs || []).map(x => `<div class="revrow${x.st === 'wait' ? ' attn' : ''}"><div class="grow"><b>${x.t === 'b' ? '🤒 Больничный' : '🏖 Отпуск'} · ${esc(x.from === x.to ? dmS(x.from) : dmS(x.from) + '–' + dmS(x.to))}</b>
-        ${x.c ? `<div class="olog">💬 «${esc(x.c)}»</div>` : ''}<div>${ST(x)}</div></div></div>`).join('');
-      out += card(`<h2>🏖 Запрос на отпуск</h2><p class="sub">Выбери даты и напиши, по какому поводу. Подтвердит админ или Роман — бот впишет отпуск в график и не поставит тебя на смены</p>
-        <div class="two"><button class="grbtn ${V.t === 'o' ? 'on' : ''}" data-grvt="o">🏖 Отпуск</button><button class="grbtn ${V.t === 'b' ? 'on' : ''}" data-grvt="b">🤒 Больничный</button></div>
-        <div class="form two"><label>С<input type="date" id="grVFrom" min="${today}" value="${esc(V.from || '')}"></label><label>По<input type="date" id="grVTo" min="${today}" value="${esc(V.to || '')}"></label></div>
-        <div class="form"><label>Комментарий<textarea id="grVC" rows="2" maxlength="200" placeholder="Например: свадьба брата, еду домой">${esc(V.c || '')}</textarea></label></div>
-        <button class="btn" id="grVSend">Отправить на подтверждение</button>
-        ${mineV ? `<h2 style="margin-top:16px">Мои заявки</h2>${mineV}` : ''}`);
-    }
+    // «🏖 Запрос на отпуск» — в профиле (pfVac, js/11_staff.js). Здесь кнопка только тому, у кого «График» есть, а профиля нет: точка, которая в сб/вс работает в Рассвете
+    if (!pv && me.orderer && !me.isAdmin) out += `<button class="btn soft" id="grVacBtn">🏖 Запрос на отпуск</button>`;
     if (!d.isAdmin) return out;
     // заявки, где нужно решение админа (заявления, отпуск/больничный, замены) — самым верхом (с 26.11)
     const pend = d.pend || [];
@@ -138,17 +127,7 @@ Object.assign(binds, {
     const zn = document.getElementById('grZNo'); if (zn) zn.onclick = () => { keepNote(); grZ = null; render(); };
     const sv = document.getElementById('grSave');
     if (sv) sv.onclick = () => { grForm.note = null; return act(sv, 'grWish',{ d: Array.from(grSel), note: document.getElementById('grNote').value.trim() }, 'Записал 🌴 Спасибо!'); };
-    const keepVac = () => { if (!grVac) return; [['from', 'grVFrom'], ['to', 'grVTo'], ['c', 'grVC']].forEach(([k, id]) => { const el = document.getElementById(id); if (el) grVac[k] = el.value; }); };
-    document.querySelectorAll('[data-grvt]').forEach(b => b.onclick = () => { keepNote(); keepVac(); grVac.t = b.dataset.grvt; render(); });
-    const vs = document.getElementById('grVSend');
-    if (vs) vs.onclick = async () => {
-      keepNote(); keepVac();
-      if (!grVac.from) return toast('Выбери, с какого числа');
-      if (grVac.to && grVac.to < grVac.from) return toast('Конец раньше начала');
-      if (!grVac.c.trim()) return toast('Напиши, по какому поводу');
-      const r = await act(vs, 'grVac', { t: grVac.t || 'o', from: grVac.from, to: grVac.to || grVac.from, c: grVac.c.trim(), needC: 1 });
-      if (r) { grVac = null; render(); }
-    };
+    const vb = document.getElementById('grVacBtn'); if (vb) vb.onclick = () => { keepNote(); pfVac(); };
     const gs = document.getElementById('grSend');
     if (gs) gs.onclick = async () => { if (await confirmBox('Разослать каждому его смены на эту неделю?')) act(gs, 'grSend', {}); };
     const gr = document.getElementById('grRegen');
