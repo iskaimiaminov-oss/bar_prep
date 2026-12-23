@@ -227,8 +227,15 @@ function cifFcOne(d) {
 }
 // Смены дня (с @178): окно из «Время смен», ждём N чеков, пик, нужно / в графике, совет
 const CIF_SHI = { M: '🌅', Mid: '☀️', E: '🌙' };
-function cifShiftDo(s) {
-  if (s.more) return `<div class="fcw more">⚠️ Добавь на ${s.id === 'M' ? 'открытие' : s.id === 'E' ? 'закрытие' : 'середину'} ещё ${cifPpl(s.more)}</div>`;
+const CIF_SHT = { M: 'открытие', E: 'закрытие', Mid: 'середину' };
+// «➕ Добавить» (с 23.12): кого позвали — «ждём ответ», кнопка — пока позвали меньше, чем не хватает (бот: 27_invite.gs). Пустой день — график ещё не составлен, не зовём
+function cifShiftDo(s, d) {
+  if (s.more) {
+    const inv = (d.invites || []).filter(w => w.sh === s.id), can = d.canAdd && d.inGraph;
+    return `<div class="fcw more">⚠️ Добавь на ${CIF_SHT[s.id] || 'смену'} ещё ${cifPpl(s.more)}</div>` +
+      inv.map(w => `<div class="fcinv"><span>⏳ Ждём ответ: <b>${esc(w.name)}</b></span>${can ? `<button data-fcinvoff="${esc(w.id)}">Отменить</button>` : ''}</div>`).join('') +
+      (can && s.more > inv.length && d.shifts.some(x => x.staff) ? `<button class="btn soft fcadd" data-fcadd="${s.id}">➕ Добавить</button>` : '');
+  }
   if (s.less) return `<div class="fcw less">↔️ Можно на 1 человека меньше</div>`;
   return '';
 }
@@ -242,7 +249,7 @@ function cifShifts(d) {
       <div class="fcshh"><b>${CIF_SHI[s.id] || ''} ${esc(s.name)}</b><span>${esc(s.from)}–${esc(s.to)}${s.night ? ' ночи' : ''}</span></div>
       <p class="fcshc">ждём ≈ ${s.checks} ${cifChk(s.checks)}${s.peak && s.peak.checks ? ` · пик ${cifHH(s.peak.h)}:00 (${s.peak.checks})` : ''}</p>
       <p class="fcshn">${none ? 'середина не нужна — хватает открытия и закрытия' : `нужно <b>${s.need}</b>${s.staff != null ? ` · в графике <b>${s.staff}</b>${s.who && s.who.length ? ' — ' + esc(s.who.join(', ')) : ''}` : ''}`}</p>
-      ${cifShiftDo(s)}${s.cut ? `<p class="sub" style="margin:4px 0 0">После 23:00 касса пока не даёт истории — считаем до 23:00</p>` : ''}</div>`;
+      ${cifShiftDo(s, d)}${s.cut ? `<p class="sub" style="margin:4px 0 0">После 23:00 касса пока не даёт истории — считаем до 23:00</p>` : ''}</div>`;
     }).join('') + nm);
 }
 function cifFcWeek(d) {
@@ -372,6 +379,20 @@ Object.assign(binds, {
     document.querySelectorAll('[data-cfrep]').forEach(b => b.onclick = b.dataset.cfrep === cifRep ? null : pick(() => { cifRep = b.dataset.cfrep; }));
     document.querySelectorAll('[data-cffc]').forEach(b => b.onclick = pick(() => { cifFc = b.dataset.cffc; cifFcD = null; }));
     document.querySelectorAll('[data-fcday]').forEach(b => b.onclick = pick(() => { cifFc = 'day'; cifFcD = b.dataset.fcday === addD(cifToday(), 1) ? null : b.dataset.fcday; }));
+    const fcd = (cifMem[cifKey()] || {}).d;
+    document.querySelectorAll('[data-fcadd]').forEach(b => b.onclick = () => { const s = fcd && fcd.shifts.find(x => x.id === b.dataset.fcadd); if (s) cifAddSheet(fcd, s); });
+    document.querySelectorAll('[data-fcinvoff]').forEach(b => b.onclick = async () => {
+      const w = fcd && (fcd.invites || []).find(x => x.id === b.dataset.fcinvoff);
+      if (!w || !await confirmBox(`Отменить приглашение? Бот напишет, что уже не нужно: ${w.name}`)) return;
+      b.disabled = true;
+      try {
+        const r = await call('cifryInviteOff', { id: w.id });
+        fcd.invites = r.invites || [];
+        if (r.st === 'yes') delete cifMem[cifKey()];   // успел согласиться — смена уже в графике, берём прогноз заново
+        toast(r.st === 'x' ? 'Приглашение отменено' : r.st === 'yes' ? 'Поздно: человек уже согласился, смена в графике' : 'Ответ уже пришёл — смотри в Телеграме');
+        render();
+      } catch (e) { haptic('error'); toast(e.message || 'Нет связи — попробуй ещё раз'); b.disabled = false; }
+    });
     if (!document.getElementById('cfStrip')) return;
     document.getElementById('cfPrev').onclick = () => cifGo(-1);
     document.getElementById('cfNext').onclick = () => cifGo(1);
@@ -387,6 +408,39 @@ Object.assign(binds, {
     cifDayHead(false);
   }
 });
+
+// «➕ Добавить» (с 23.12): нижнее окно — кто свободен в этот день. Бот спросит человека в личке, в график смена встанет сама после «Выйду».
+// people: warn — помехи (можно позвать, но переспросим), stop — позвать нельзя и почему
+async function cifAddSheet(d, s) {
+  closeSheet();
+  const key = cifKey(), wrap = document.createElement('div'); wrap.className = 'sheet-bg'; wrap.id = 'sheet';
+  const shell = html => { wrap.innerHTML = `<div class="sheet"><div class="grab"></div><h2>➕ Кого позвать</h2>
+    <p class="sub" style="margin-top:4px">${esc(cifDayName(d.day))} · ${CIF_SHT[s.id] || 'смена'}. Бот спросит человека, и после «Выйду» смена сама встанет в график</p>${html}
+    <p class="sub" id="fcErr" role="alert" style="display:none;margin-top:8px;color:var(--warm)"></p><button class="btn soft" id="fcNo">Закрыть</button></div>`;
+    wrap.querySelector('#fcNo').onclick = () => closeSheet(); };
+  const err = t => { const e = wrap.querySelector('#fcErr'); e.textContent = t; e.style.display = ''; haptic('error'); };
+  shell('<p class="sub" style="padding:18px 0">⏳ Смотрю, кто свободен…</p>');
+  wrap.onclick = e => { if (e.target === wrap) closeSheet(); };
+  document.body.appendChild(wrap);
+  let r; try { r = await call('cifryFree', { date: d.day, sh: s.id }); } catch (e) { if (wrap.isConnected) { shell(''); err(e.message || 'Нет связи — попробуй ещё раз'); } return; }
+  if (!wrap.isConnected) return;
+  const ps = r.people || [], sm = n => n % 10 === 1 && n % 100 !== 11 ? 'смена' : n % 10 > 1 && n % 10 < 5 && (n % 100 < 10 || n % 100 > 20) ? 'смены' : 'смен';
+  shell(ps.length ? `<div class="fcps">${ps.map((p, i) => `<button class="fcp" data-i="${i}"${p.stop ? ' disabled' : ''}><span><b>${esc(p.name)}</b>
+    <small>${String(p.hours).replace('.', ',')} ч · ${p.shifts} ${sm(p.shifts)} за месяц</small>${p.stop ? `<small>${esc(p.stop)}</small>` : p.warn.length ? `<small class="w">${esc(p.warn.join(', '))}</small>` : ''}</span><em>${esc(p.from)}–${esc(p.to)}</em></button>`).join('')}</div>`
+    : '<p class="sub" style="padding:18px 0">В этот день свободных нет — все на смене, в отпуске или на больничном</p>');
+  wrap.querySelectorAll('.fcp').forEach(b => b.onclick = async () => {
+    const p = ps[+b.dataset.i];
+    if (!await confirmBox(`${p.warn.length ? 'Внимание: ' + p.warn.join(', ') + '. Всё равно позвать' : 'Позвать'}: ${p.name}, ${p.from}–${p.to}?`)) return;
+    const all = [...wrap.querySelectorAll('.fcp')], was = all.map(x => x.disabled); all.forEach(x => { x.disabled = true; });
+    try {
+      const a = await call('cifryInvite', { date: d.day, sh: s.id, name: p.name, need: s.need });
+      d.invites = a.invites || [];
+      if (wrap.isConnected) closeSheet();
+      okMark(); toast('Бот спросил: ' + p.name + '. Ответ придёт в Телеграм');
+      if (tab === 'cifry' && cifKey() === key) render();
+    } catch (e) { if (!wrap.isConnected) return toast(e.message || 'Не получилось позвать'); all.forEach((x, i) => { x.disabled = was[i]; }); err(e.message || 'Нет связи — попробуй ещё раз'); }
+  });
+}
 
 // «📄 Отчёт файлом» (с 17.12): нижнее окно — отчёт, точка, период → бот (cifryFile, 24_cifryfile.gs) присылает PDF + Excel в личку.
 // Себестоимость можно и по обеим точкам сразу. Свои даты — до вчера, не больше 3 месяцев (проверяет и бот). Ответ: {sent} | {off} | {net} | {err}
