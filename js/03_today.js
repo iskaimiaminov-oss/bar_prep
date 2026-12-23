@@ -71,6 +71,60 @@ function chooseSwapMode(dayLabel) {
     wrap.onclick = e => { if (e.target === wrap) done(null); };
   });
 }
+// ===== «☀️ Пульс дня» (с 23.12) — карточка вверху «Сегодня», только у кого открыты «Цифры». Грузится отдельно, после отрисовки,
+// чтобы вход не ждал iiko. Строки нажимаются: вчера → «Цифры → Продажи», прогноз и люди → «Цифры → Прогноз» на сегодня,
+// сварить → карточка «Сварить сегодня», заказать → «Цифры → 🛒 Закуп». iiko не ответила — «нет связи — повторить», остальное работает
+let pulseMem = null;   // { day, at, d } — ответ бота, держим 5 минут
+const pulseOn = () => !!me && tabsOpen().some(x => x[0] === 'cifry');
+const plsPct = v => (typeof v === 'number' && isFinite(v) ? `<em class="${v >= 0 ? 'up' : 'down'}">${v >= 0 ? '▲' : '▼'} ${Math.abs(Math.round(v * 100))}%</em>` : '');
+const plsRow = (go, ico, title, val, cls) => `<button class="plsrow${cls ? ' ' + cls : ''}" data-pls="${go}"><i>${ico}</i><span><b>${title}</b><small>${val}</small></span><u aria-hidden="true">›</u></button>`;
+function pulseCook() {
+  const t = me.today || {}, made = t.made || {}, items = t.items || [];
+  const left = items.filter(i => !made[i.pid]).length;
+  return !items.length ? 'на сегодня ничего' : left ? `не сварено ${left} из ${items.length}` : 'всё сварено ✓';
+}
+function pulseHtml(d) {
+  const head = `<div class="plshead"><h2>☀️ Пульс дня</h2>${d && d.at ? `<span class="sub">на ${esc(d.at)}</span>` : ''}</div>`;
+  const cook = plsRow('cook', '🧪', 'Сварить', esc(pulseCook()), (me.today && (me.today.items || []).some(i => !(me.today.made || {})[i.pid])) ? 'warn' : '');
+  if (!d) return `<div class="card pls">${head}<div class="plsrow sk"></div><div class="plsrow sk"></div><div class="plsrow sk"></div>${cook}</div>`;
+  if (d.off) return `<div class="card pls">${head}<p class="sub">iiko ещё не подключена</p>${cook}</div>`;
+  const net = '<span class="plsnet">нет связи — <s>повторить</s></span>', to = (part, go) => part.net ? 'retry' : go;   // строка без связи сама и есть кнопка «повторить»
+  const y = d.yest || {}, f = d.fc || {}, o = d.order || {};
+  const ys = y.net ? net : `${esc(money(y.revenue))} · ${y.checks} ${cifChk(y.checks)} ${plsPct(y.pct && y.pct.revenue)}${y.pct && typeof y.pct.revenue === 'number' && y.prevLabel ? ' к ' + esc(y.prevLabel) : ''}`;
+  const fs = f.net ? net : f.empty ? 'мало данных для прогноза' : `~${f.checks} ${cifChk(f.checks)} (${f.lo}–${f.hi})${f.peak ? ` · пик ${f.peak.h}:00` : ''}`;
+  const sh = (f.shifts || []).filter(z => z.more > 0);
+  const ps = f.net || f.empty ? (f.net ? net : '—') : !f.inGraph ? 'графика на сегодня нет' : sh.length ? `не хватает: ${sh.map(z => esc(z.name.toLowerCase()) + ' +' + z.more).join(', ')}` : `хватает · ${f.people} в графике`;
+  const os = o.net ? net : !(o.soon || []).length ? 'поставок сегодня и завтра нет' : o.soon.map(s => `${esc(s.supplier)} ${s.next === d.day ? 'сегодня' : 'завтра'} (${s.lines} поз.)`).join(', ');
+  return `<div class="card pls">${head}
+    ${plsRow(to(y, 'sales'), '💰', 'Вчера', ys)}
+    ${plsRow(to(f, 'fc'), '📈', 'Сегодня ждём', fs)}
+    ${plsRow(to(f, 'fc'), '👥', 'Люди', ps, sh.length ? 'bad' : '')}
+    ${cook}
+    ${plsRow(to(o, 'order'), '🛒', 'Заказать', os + (o.gone ? ` · <em class="down">закончилось ${o.gone}</em>` : ''), o.gone ? 'warn' : '')}</div>`;
+}
+async function loadPulse(fresh) {
+  const box = document.getElementById('pulse'); if (!box) return;
+  const day = cifToday();
+  if (!fresh && pulseMem && pulseMem.day === day && Date.now() - pulseMem.at < 5 * 60e3) return;
+  let d;
+  try { d = await call('cifryPulse', fresh ? { fresh: 1 } : {}); } catch (e) { d = { yest: { net: 1 }, fc: { net: 1 }, order: { net: 1 }, day }; }
+  if (d && !d.off && !(d.yest || {}).net && !(d.fc || {}).net && !(d.order || {}).net) pulseMem = { day, at: Date.now(), d }; else pulseMem = null;
+  const b2 = document.getElementById('pulse'); if (!b2) return;
+  b2.innerHTML = pulseHtml(d); bindPulseRows();
+}
+function pulseGo(k) {
+  try { tg.HapticFeedback.selectionChanged(); } catch (e) {}
+  if (k === 'retry') { const b = document.getElementById('pulse'); if (b) { b.innerHTML = pulseHtml(null); bindPulseRows(); } loadPulse(true); return; }
+  if (k === 'cook') { const h = [...document.querySelectorAll('.card h2')].find(x => /Сварить сегодня/.test(x.textContent)); if (h) h.closest('.card').scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
+  if (k === 'sales') { cifRep = 'sales'; cifKind = 'day'; cifPt = 'rassvet'; cifDay = addD(cifToday(), -1); }
+  else if (k === 'fc') { cifRep = 'fc'; cifFc = 'day'; cifFcD = cifToday(); }
+  else cifRep = 'order';
+  tab = 'cifry'; lastResult = null; render(); window.scrollTo(0, 0);
+}
+function bindPulseRows() {
+  document.querySelectorAll('[data-pls]').forEach(b => b.onclick = () => pulseGo(b.dataset.pls));
+}
+function bindPulse() { if (!document.getElementById('pulse')) return; bindPulseRows(); loadPulse(false); }
 function bindHomeExtra() {
   const box = document.getElementById('homeExtra'); if (!box) return;
   const fill = d => {
@@ -258,7 +312,7 @@ Object.assign(views, {
   async today() {
     const t = me.today, made = t.made || {}, ylds = t.yields || {};
     const hasTk = pid => { const p = me.preps.find(x => x.id === pid); return p && p.tk; };
-    let out = shiftCard() + '<div id="homeExtra"></div>';
+    let out = (pulseOn() ? '<div id="pulse">' + pulseHtml(pulseMem && pulseMem.day === cifToday() ? pulseMem.d : null) + '</div>' : '') + shiftCard() + '<div id="homeExtra"></div>';
     // остаток по учёту: из вечернего подсчёта (минус выдачи точкам после него) — с временем подсчёта; нет подсчёта — «Остаток неизвестен»
     const stockTxt = (v, unit, low) => !me.last || v == null || v === '' ? '<b>Остаток неизвестен</b>' : `остаток по учёту ${fmt(v)} ${esc(unit)}${low ? ' — почти пусто' : ''} <i>(подсчёт ${esc(me.last.by || '')}, ${esc(fmtTs(me.last.ts))})</i>`;
     const ro = false;   // админы-наблюдатели отмечают заготовки, как все
@@ -305,6 +359,7 @@ Object.assign(binds, {
   today() {
     bindShift();
     bindHomeExtra();
+    bindPulse();
     document.querySelectorAll('[data-tk]').forEach(b => b.onclick = e => { e.stopPropagation(); const a = toNum(b.dataset.amt); openTkForPrep(b.dataset.tk, a === '' ? null : a, a === '' ? null : a); });   // рецепт сразу на объём плана, план — отдельной строкой
     // «❄️ Разморозил» — вместо варки достали из морозилки (сразу отмечается как сделанное)
     document.querySelectorAll('[data-thaw]').forEach(b => b.onclick = async e => {
