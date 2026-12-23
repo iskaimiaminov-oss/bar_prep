@@ -813,3 +813,49 @@
 .plsnet{color:var(--muted)}
 .plsnet s{text-decoration:underline}
 @media (prefers-reduced-motion:reduce){.plsrow.sk{animation:none}.plsrow{transition:none}}
+/* 🔍 Поиск по мини-аппу (23.12) — «таблетка» под шапкой и экран поиска, как в Телеграме (js/18_search.js) */
+:root{--srfill:rgba(10,51,32,.07)}
+html[data-theme="dark"]{--srfill:rgba(230,236,207,.10)}
+.srwrap{padding:12px 12px 0}
+.srpill{display:flex;align-items:center;justify-content:center;gap:7px;width:100%;height:42px;border:0;border-radius:999px;background:var(--srfill);color:var(--muted);font-size:16px;cursor:pointer}
+.srpill svg,.srhint svg{width:18px;height:18px;flex:0 0 auto}
+body.srchon{overflow:hidden}
+body.srchon .srpill{visibility:hidden}
+#srch,.srch{position:fixed;inset:0;z-index:18;display:flex;flex-direction:column;overflow:hidden}
+.srbg{position:absolute;inset:0;background:var(--paper);opacity:0;transition:opacity var(--dur-out) var(--ease-out)}
+.srbar{position:relative;display:flex;align-items:center;padding:calc(10px + max(env(safe-area-inset-top),var(--tg-content-safe-area-inset-top,0px))) 12px 8px;transform:translateY(var(--dy,0));transition:transform var(--dur-base) var(--ease-out)}
+.srf{position:relative;flex:1;min-width:0;height:42px;border-radius:999px;background:var(--srfill)}
+.srhint{position:absolute;left:14px;top:0;height:42px;display:flex;align-items:center;gap:7px;color:var(--muted);pointer-events:none;transform:translateX(var(--dx,0));transition:transform var(--dur-base) var(--ease-out)}
+.typed .srhint span{visibility:hidden}
+.srf input{display:block;width:100%;height:42px;border:0;outline:0;background:none;padding:0 40px 0 39px;font-size:16px;color:var(--forest);caret-color:var(--olive);-webkit-appearance:none;appearance:none}
+.srclr{position:absolute;right:0;top:0;width:42px;height:42px;border:0;background:none;color:var(--muted);font-size:14px;cursor:pointer}
+.srcancel{flex:0 0 auto;border:0;background:none;color:var(--forest);font-size:16px;font-weight:600;height:42px;padding:0 4px 0 12px;margin-right:calc(-1 * var(--cw,80px));opacity:0;cursor:pointer;transition:margin-right var(--dur-base) var(--ease-out),opacity var(--dur-base) var(--ease-out)}
+.srcancel:active,.srwipe:active{opacity:.6}
+.srbody{position:relative;flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:0 12px calc(24px + var(--sab));opacity:0;transition:opacity var(--dur-out) var(--ease-out)}
+body.kb .srbody{padding-bottom:46vh}
+#srch.set *{transition:none}
+#srch.on .srbg,#srch.on .srbody{opacity:1}
+#srch.on .srbar,#srch.on .srhint{transform:none}
+#srch.on .srcancel{margin-right:0;opacity:1}
+.srch.gone{opacity:0;transition:opacity var(--dur-out) var(--ease-out)}
+.srch.gone .srbg,.srch.gone .srbody{opacity:1}
+.srch.gone .srbar,.srch.gone .srhint{transform:none}
+.srbody .pfh{margin:14px 4px 6px}
+.srbody .pfic span{font-size:17px}
+.srava{border-radius:50%;font-weight:700}
+.srt,.srs{display:block;overflow:hidden;text-overflow:ellipsis}
+.srt{line-height:1.3}
+.srs{font-size:13.5px;line-height:1.35;color:var(--muted);white-space:nowrap}
+.srs.two{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.srbody mark,#sheet .help mark{background:var(--olive-soft);color:var(--forest);border-radius:4px}
+.srt mark{font-weight:600}
+.pfrow:active mark{background:none}
+.srmore{display:block;width:100%;min-height:46px;border:0;border-top:1px solid var(--line);background:none;color:var(--forest-2);font-size:15px;font-weight:600;cursor:pointer}
+.srhd{display:flex;align-items:center;justify-content:space-between}
+.srwipe{border:0;background:none;color:var(--muted);font-size:14px;padding:12px 4px 6px;cursor:pointer}
+.srnote{margin:18px 16px;text-align:center;font-size:14.5px;color:var(--muted)}
+.srnone{text-align:center;padding:36px 16px}
+.srnone p{margin:6px 0 0}
+@keyframes srhit{0%,55%{box-shadow:0 0 0 6px var(--olive-soft);background:var(--olive-soft)}100%{box-shadow:0 0 0 6px transparent;background:transparent}}
+.srhit{border-radius:6px;animation:srhit 1.8s var(--ease-out)}
+@media (prefers-reduced-motion:reduce){.srbg,.srbar,.srhint,.srcancel,.srbody,.srch.gone{transition:none}.srhit{animation:none}}

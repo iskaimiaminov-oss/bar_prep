@@ -40,7 +40,7 @@ async function boot() {
 function initPull() {
   const ind = document.createElement('div'); ind.id = 'pull'; document.body.appendChild(ind);
   let y0 = null, dy = 0, busy = false;
-  window.addEventListener('touchstart', e => { if (window.scrollY <= 0 && !document.getElementById('sheet') && !busy) { y0 = e.touches[0].clientY; dy = 0; } }, { passive: true });
+  window.addEventListener('touchstart', e => { if (window.scrollY <= 0 && !document.getElementById('sheet') && !document.getElementById('srch') && !busy) { y0 = e.touches[0].clientY; dy = 0; } }, { passive: true });
   window.addEventListener('touchmove', e => {
     if (y0 == null) return;
     if (tabDragOn) { y0 = null; ind.style.opacity = 0; return; }   // тащат вкладку — не обновляем

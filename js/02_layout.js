@@ -265,8 +265,8 @@ async function render() {
   const dir = keep ? '' : tab === 'profile' || i0 < 0 || i1 < 0 ? 'in-up' : i1 > i0 ? 'in-r' : 'in-l';
   render.lastTab = tab; render.toTop = false;
   if (keep) app.style.minHeight = app.offsetHeight + 'px';
-  app.innerHTML = header() + `<main id="main"></main>`;
-  drawTabbar(tl0); netBanner();
+  app.innerHTML = header() + srPill() + `<main id="main"></main>`;
+  drawTabbar(tl0); netBanner(); srBind();   // srPill, srBind — строка поиска (18_search.js)
   const hb = document.getElementById('helpBtn'); if (hb) hb.onclick = openHelp;
   const mb = document.getElementById('meBtn'); if (mb) mb.onclick = () => { if (tab === 'profile') return; tab = 'profile'; render(); window.scrollTo(0, 0); };
   const main = document.getElementById('main');
