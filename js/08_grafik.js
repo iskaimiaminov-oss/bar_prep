@@ -193,7 +193,7 @@ function grCfgView() {
   const c = grCfgD;
   if (!c) return card('<p class="sub">Загружаю настройки…</p>');
   if (grCfgS) return grcShiftView(c);
-  let out = grCfgP ? `<button class="btn soft" id="grcBack">← К списку</button>` : '';
+  let out = grCfgP ? `${backBtn('grcBack')}` : '';
   const p = grCfgP;
   if (p) {   // карточка сотрудника
     const cells = [1, 2, 3, 4, 5, 6, 7].map(w => `<tr><th>${GRC_WD[w]}</th>${GRC_SH.map(([s]) => {
@@ -305,7 +305,7 @@ function grcSNote(g) {   // подпись под временем
 }
 function grcShiftView(c) {
   const [cd, ic, nm] = grcSm(), S = grCfgS, dirty = grcSNeed() || grcSTime();
-  return `<button class="btn soft" id="grcBack">← К настройкам</button>` + card(`<h2>${ic} ${nm}</h2>
+  return backBtn('grcBack') + card(`<h2>${ic} ${nm}</h2>
     <p class="sub">Людей — для режима «${esc(grcMode().name)}», у другого режима свои числа. Время одно на оба режима</p>`) +
   GRC_DG.map(([g, t, dn]) => card(`<h2>${t} <span class="sub" style="font-weight:400">${dn}</span></h2>
     ${S.t ? `<div class="grctime"><div class="grday"><b>Время</b><span data-grctn="${g}">${grcSNote(g)}</span></div>

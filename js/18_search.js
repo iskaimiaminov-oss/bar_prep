@@ -89,7 +89,7 @@ function srSections() {
     add('Прогноз', 'Цифры', 'сколько людей гостей завтра неделя погода', 'cifry', () => { cifPt = 'rassvet'; cifRep = 'fc'; });
     add('Закуп', 'Цифры', 'поставщики заказать продукты склад', 'cifry', () => { cifRep = 'order'; });
   }
-  if (srCan('mgmt')) MG_SUBS.forEach(([k, l]) => add(l.replace(/^\S+\s/, ''), 'Управление', SR_MGW[k] || '', 'mgmt', () => { mgSub = k; }));
+  if (srCan('mgmt')) MG_SUBS.forEach(([k, l]) => add(l.replace(/^\S+\s/, ''), 'Управление', SR_MGW[k] || '', 'mgmt', () => mgGo(k)));
   add('Инструкция и видео', 'Профиль', 'обучение помощь как пользоваться', 'profile', () => { cardName = null; cardData = null; }, openHelp);
   add('Профиль', 'Мои смены, часы и достижения', 'мой я тема темная светлая написать админу значки', 'profile', () => { cardName = null; cardData = null; });
   return L.map(x => ({ g: 'sec', ico: tabIco(x.k), t: x.t, sub: x.sub, tw: srW(x.t), xw: srW(x.w), go: () => srGo(x.k, x.pre, x.h) }));

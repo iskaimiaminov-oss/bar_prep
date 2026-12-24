@@ -1,7 +1,18 @@
 // Файл «js/14_mgmt.js»: вкладка «Управление» (админ и те, кому он выдал доступ): подвкладки «Сообщения», «Персонал», «График» (настройки — js/08_grafik.js), «Журнал»
 // Сообщения: все рассылки бота по расписанию (встроенные + свои) — текст-шаблон, время, частота, кому, вкл/выкл, проверка себе. Бот: 19_msgs.gs
-let mgSub = 'attn', bmD = null, bmEd = null, mgY = 0;   // с 26.11 первой открывается «⚠️ Внимание»
+// с 24.12: mgSub = '' — верхний уровень (карточка «Бот работает» + список разделов); внутри раздела — только он и круглая «назад»
+let mgSub = '', bmD = null, bmEd = null, mgY = 0, mgTopY = 0;
 const MG_SUBS = [['attn', '⚠️ Внимание'], ['msgs', '✉️ Сообщения'], ['ppl', '👥 Персонал'], ['tabs', '🗂 Вкладки'], ['gr', '🗓 График'], ['close', '🌙 Закрытие'], ['flow', '📊 Расход'], ['log', '📜 Журнал']];
+const MG_DSC = { attn: 'Что требует решения: выдачи, просрочка, остатки', msgs: 'Что и когда бот присылает сам', ppl: 'Кому какие вкладки видны', tabs: 'Скрыть вкладку у всех', gr: 'Время смен, люди, правила сотрудников', close: 'Чек-лист закрытия смены', flow: 'Куда уходят заготовки, совет по нормам', log: 'Кто и что поменял в «Управлении»' };
+// открыть раздел (k) или вернуться к списку (''): всё открытое внутри разделов сбрасываем
+function mgGo(k) {
+  mgSub = k || ''; flD = null; atD = null; clEd = null; bmEd = null; acEd = null; acD = null; grCfgD = null; grCfgP = null; grCfgS = null; mlD = null; mlF = ''; mlMore = 0; toD = null;
+}
+const mgDeep = () => (mgSub === 'msgs' && bmEd) || (mgSub === 'ppl' && acEd) || (mgSub === 'gr' && (grCfgP || grCfgS));   // внутри настройки — у неё своя «назад»
+function mgMenu() {
+  return frzCard() + card(`<h2>Управление</h2>` + MG_SUBS.map(([k, l]) => { const [ic, ...nm] = l.split(' ');
+    return `<div class="mgrow mgmenu" data-mgsub="${k}"><span class="mgic">${ic}</span><div class="mgtxt"><b>${esc(nm.join(' '))}</b><span>${esc(MG_DSC[k] || '')}</span></div><span class="mgchev">›</span></div>`; }).join(''));
+}
 const MG_WD = ['', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
 const mgHm = m => typeof m === 'number' ? String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0') : '';
 const BM_FREQ = [['d1', 'Каждый день'], ['d2', 'Через день'], ['n', 'Каждые N дней'], ['dows', 'По дням недели']];
@@ -9,7 +20,8 @@ const BM_WHO = [['all', 'Всем'], ['shift', 'Кто на смене'], ['ids'
 
 Object.assign(views, {
   async mgmt() {
-    const subs = frzCard() + `<div class="mgsubs">${MG_SUBS.map(([k, l]) => `<button class="mgsub ${k === mgSub ? 'on' : ''}" data-mgsub="${k}">${l}</button>`).join('')}</div>`;
+    if (!MG_SUBS.some(x => x[0] === mgSub)) { mgSub = ''; return mgMenu(); }
+    const subs = mgDeep() ? '' : backBtn('mgBack');
     if (mgSub === 'msgs') { bmD = bmD || await call('bmList'); return subs + (bmEd ? bmEdView() : bmListView()); }
     if (mgSub === 'ppl') { acD = acD || await call('acList'); return subs + (acEd ? acEdView() : acListView()); }
     if (mgSub === 'tabs') { toD = toD || await call('toList'); return subs + toView(); }
@@ -92,7 +104,7 @@ function bmEdView() {
   }
   h += `<div class="two" style="margin-top:16px"><button class="btn" id="bmSave">Сохранить</button>${x.tx === 'none' ? '' : `<button class="btn soft" id="bmTest">🧪 Мне для проверки</button>`}</div>`;
   if (x.custom && x.id) h += `<button class="btn soft mgdel" id="bmDel">🗑 Удалить сообщение</button>`;
-  return `<button class="btn soft" id="bmBack">← К списку</button>` + card(h);
+  return backBtn('bmBack') + card(h);
 }
 // забрать из полей то, что человек успел ввести (перед перерисовкой)
 function bmKeep() {
@@ -119,8 +131,12 @@ function bmPayload() {
 Object.assign(binds, {
   mgmt() {
     const $ = id => document.getElementById(id);
-    frzBind();
-    document.querySelectorAll('[data-mgsub]').forEach(b => b.onclick = () => { if (mgSub === b.dataset.mgsub) return; mgSub = b.dataset.mgsub; flD = null; atD = null; clEd = null; bmEd = null; acEd = null; acD = null; grCfgD = null; grCfgP = null; grCfgS = null; mlD = null; mlF = ''; mlMore = 0; toD = null; render(); });
+    if (!mgSub) {   // верхний уровень: тумблер бота и список разделов
+      frzBind();
+      document.querySelectorAll('[data-mgsub]').forEach(b => b.onclick = () => { mgTopY = window.scrollY; mgGo(b.dataset.mgsub); render.toTop = true; render().then(() => window.scrollTo(0, 0)); });
+      return;
+    }
+    const bk = $('mgBack'); if (bk) bk.onclick = () => { mgGo(''); render.toTop = true; render().then(() => window.scrollTo(0, mgTopY)); };
     if (mgSub === 'ppl' && acD) return acBind();
     if (mgSub === 'tabs' && toD) return toBind();
     if (mgSub === 'gr' && grCfgD) return grCfgBind();
@@ -216,7 +232,7 @@ function acEdView() {
       <label class="mgsw ${lock ? 'lock' : ''}" data-ack="${esc(k)}"><input type="checkbox" ${on ? 'checked' : ''} ${lock ? 'disabled' : ''} aria-label="${esc(l)}"><i></i></label></div>`;
   }).join('');
   if (x.own.length) h += `<button class="btn soft" id="acReset" style="margin-top:14px">↩️ ${isT ? 'Как было изначально' : 'Убрать личные галочки — как по шаблону'}</button>`;
-  return `<button class="btn soft" id="acBack">← К списку</button>` + card(h);
+  return backBtn('acBack') + card(h);
 }
 function acBind() {
   const $ = id => document.getElementById(id), go = y => { render.toTop = true; return render().then(() => window.scrollTo(0, y || 0)); };

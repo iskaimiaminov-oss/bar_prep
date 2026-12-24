@@ -154,7 +154,11 @@ function tabbar() {
   const bar = nav.firstChild;
   initTabDrag(bar);
   bar.addEventListener('click', e => {
-    const b = e.target.closest('.tab'); if (!b || b.dataset.tab === tab || Date.now() - tabDragEnd < 400) return;
+    const b = e.target.closest('.tab'); if (!b || Date.now() - tabDragEnd < 400) return;
+    if (b.dataset.tab === tab) {   // повторное нажатие на «Управление» внутри раздела — к списку разделов, как в iPhone
+      if (tab === 'mgmt' && typeof mgSub !== 'undefined' && mgSub) { mgGo(''); render.toTop = true; render().then(() => window.scrollTo(0, 0)); }
+      return;
+    }
     if (b.classList.contains('lock')) return tabLocked(b);
     try { tg.HapticFeedback.selectionChanged(); } catch (er) {}
     tab = b.dataset.tab; lastResult = null; render(); window.scrollTo(0, 0);

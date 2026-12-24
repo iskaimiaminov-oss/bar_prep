@@ -179,6 +179,8 @@ function confetti() {
 }
 function confirmBox(text) { return new Promise(res => { try { tg.showConfirm(text, ok => res(ok)); } catch (e) { res(confirm(text)); } }); }
 const card = html => `<div class="card">${html}</div>`;
+// единая кнопка «назад» (с 24.12): маленькая круглая со стрелкой, как в iPhone/Телеграме
+const backBtn = id => `<button class="bkbtn" id="${id}" aria-label="Назад"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5 8 12l6.5 6.5"/></svg></button>`;
 // пустые состояния (с 30.11): в кружке — бледная птица Рассвета, эмодзи — маленьким значком сбоку
 const empty = (ic, title, text) => card(`<div class="empty"><div class="icon"><i class="bird"></i>${ic ? `<em>${ic}</em>` : ''}</div><h2>${title}</h2>${text ? `<p class="sub">${text}</p>` : ''}</div>`);
 const emptyMini = text => `<div class="emini"><i class="bird"></i><span>${text}</span></div>`;   // «Пока пусто» внутри карточки
