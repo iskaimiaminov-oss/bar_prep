@@ -75,8 +75,8 @@ function srSnip(s, toks, fz) {   // кусочек строки вокруг п�
 // ---- вкладки и разделы: [название, где это, другие слова, вкладка (доступ), что сделать перед переходом, к какому заголовку прокрутить] ----
 const SR_TABW = { sht: 'предзаказ рождество', sal: 'предзаказ', today: 'смена кто на смене замена проблема чек-лист склад генуборка дни рождения варить', count: 'закрыть смену чек-лист фото остатки',
   cash: 'касса конверт деньги расход внесение', tasks: 'поручения', events: 'брони бронь стол собрание', grafik: 'смены выходные расписание', fridge: 'партии сроки просрочка морозилка остатки', tk: 'рецепты рецепт состав',
-  regs: 'правила', preps: 'нормы минимум', staff: 'сотрудники персонал статус люди', history: 'закрытия', cifry: 'отчеты выручка iiko', mgmt: 'настройки' };
-const SR_MGW = { attn: 'проблемы', msgs: 'рассылки напоминания тексты', ppl: 'сотрудники доступы доступ', tabs: 'выключить включить', gr: 'настройки графика правила', close: 'чек-лист', flow: 'заготовок сколько уходит', log: 'кто менял' };
+  regs: 'правила', preps: 'нормы минимум', history: 'закрытия', cifry: 'отчеты выручка iiko', mgmt: 'настройки' };
+const SR_MGW = { attn: 'проблемы', msgs: 'рассылки напоминания тексты', ppl: 'команда персонал люди статус доступы доступ админ день рождения', tabs: 'выключить включить', gr: 'настройки графика правила', close: 'чек-лист', flow: 'заготовок сколько уходит', log: 'кто менял' };
 function srSections() {
   const L = [], add = (t, sub, w, k, pre, h) => L.push({ t, sub, w, k, pre, h });
   tabsOpen().forEach(([k]) => { if (k !== 'order') add(tabName(k), 'Вкладка', SR_TABW[k] || '', k); });
@@ -89,7 +89,7 @@ function srSections() {
     add('Прогноз', 'Цифры', 'сколько людей гостей завтра неделя погода', 'cifry', () => { cifPt = 'rassvet'; cifRep = 'fc'; });
     add('Закуп', 'Цифры', 'поставщики заказать продукты склад', 'cifry', () => { cifRep = 'order'; });
   }
-  if (srCan('mgmt')) MG_SUBS.forEach(([k, l]) => add(l.replace(/^\S+\s/, ''), 'Управление', SR_MGW[k] || '', 'mgmt', () => mgGo(k)));
+  if (srCan('mgmt')) mgSubs().forEach(([k, l]) => add(l.replace(/^\S+\s/, ''), 'Управление', SR_MGW[k] || '', 'mgmt', () => mgGo(k)));
   add('Инструкция и видео', 'Профиль', 'обучение помощь как пользоваться', 'profile', () => { cardName = null; cardData = null; }, openHelp);
   add('Профиль', 'Мои смены, часы и достижения', 'мой я тема темная светлая написать админу значки', 'profile', () => { cardName = null; cardData = null; });
   return L.map(x => ({ g: 'sec', ico: tabIco(x.k), t: x.t, sub: x.sub, tw: srW(x.t), xw: srW(x.w), go: () => srGo(x.k, x.pre, x.h) }));
@@ -121,7 +121,7 @@ function srIndex() {
   if (me.canCreate) {
     const st = me.statuses || {}, d = taskData || srD.tasks || {};
     [...new Set((d.people || []).map(p => p.name).concat(Object.keys(st)))].filter(Boolean).sort().forEach(n => L.push({ g: 'ppl', ava: n, t: n, sub: st[n] || 'Сотрудник', tw: srW(n), xw: srW(st[n]),
-      go: () => srGo('profile', () => { cardName = n === me.name ? null : n; cardData = null; }) }));
+      go: () => me.mgmt || canStaff() ? srGo('mgmt', () => { mgGo('ppl'); plN = n; }) : srGo('profile', () => { cardName = n === me.name ? null : n; cardData = null; }) }));
   }
   const text = (g, ico, t, lines, go) => L.push({ g, ico, t, tw: srW(t), lines: lines.map(s => ({ s, w: srW(s) })).filter(x => x.w.length), xw: [], go });
   if (srCan('regs')) (regsData || []).filter(x => !x.err).forEach(x => text('reg', tabIco('regs'), x.title, String(x.text || '').split('\n'), () => srReg(x)));
@@ -248,6 +248,7 @@ function srClick(e) {
 // ---- переходы ----
 async function srGo(k, pre, to) {   // to — к чему прокрутить: заголовок (regexp) или название строки; функция — открыть окно (отпуск, инструкция)
   if (k !== 'profile' && !srCan(k)) return;
+  if (!(await mgAsk())) return;   // несохранённая правка в «Управлении»
   if (pre) pre();
   tab = k; lastResult = null; render.toTop = true;
   srClose(false); window.scrollTo(0, 0);

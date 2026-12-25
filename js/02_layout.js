@@ -16,12 +16,17 @@ const isPin = k => TAB_PINS.some(x => x[0] === k);
 function tabPinned() { return !!me && !(me.orderer && !me.isAdmin); }   // выключили в «Управление» → «Вкладки» — остаются первыми, но с замком
 function tabsList() { return (tabPinned() ? TAB_PINS : []).concat(sortTabs(tabsBase())); }   // все вкладки панели, и с замком тоже
 function tabsOpen() { return tabsList().filter(x => !tabLock(x[0])); }   // куда можно зайти
-// замок (с 01.12): '' — открыта, 'acc' — закрыли человеку в «Управление» → «Персонал», 'off' — выключена у всех в «Управление» → «Вкладки» (на админов и управляющих не действует — me.toFree, бот шлёт им пустой tabsOff).
+// замок (с 01.12): '' — открыта, 'acc' — закрыли человеку в «Управление» → «Сотрудники», 'off' — выключена у всех в «Управление» → «Вкладки» (на админов и управляющих не действует — me.toFree, бот шлёт им пустой tabsOff).
 // Какие вкладки показывать с замком, решает бот (me.lock, acLocked в 19b_access.gs): только те, что человеку положены, а не совсем чужие
+function canStaff() { return !!me && !(me.orderer && !me.isAdmin) && (Array.isArray(me.acc) ? me.acc.indexOf('staff') >= 0 : !!me.isAdmin); }   // бывшая вкладка «Команда»
 function tabLock(k) {
   if (!me || (me.orderer && !me.isAdmin)) return '';
   const off = (me.tabsOff || []).indexOf(k) >= 0;
   if (isPin(k)) return off ? 'off' : '';
+  if (k === 'mgmt') {   // с 25.12 внутри «Управления» — и бывшая «Команда» (ключ staff): открыта, если есть хоть один из двух доступов
+    if (me.mgmt || canStaff()) return '';
+    if ((me.lock || []).indexOf('staff') >= 0) return (me.tabsOff || []).indexOf('staff') >= 0 ? 'off' : 'acc';
+  }
   if ((me.lock || []).indexOf(k) < 0) return '';
   return off ? 'off' : 'acc';
 }
@@ -34,22 +39,24 @@ function tabLocked(b) {   // нажали на вкладку с замком �
     : `🔒 У тебя нет доступа к вкладке «${tabName(k)}». Попроси администратора`);
 }
 const TAB_ALL = [['today', 'Сегодня'], ['count', 'Закрытие'], ['cash', 'Наличные'], ['tasks', 'Задачи'], ['events', 'События'], ['grafik', 'График'], ['fridge', 'Холодильник'], ['tk', 'Техкарты'], ['regs', 'Регламент'],
-  ['preps', 'Заготовки'], ['staff', 'Команда'], ['history', 'История'], ['cifry', 'Цифры'], ['mgmt', 'Управление']];
+  ['preps', 'Заготовки'], ['history', 'История'], ['cifry', 'Цифры'], ['mgmt', 'Управление']];
 function tabsBase() {
   if (me.orderer && !me.isAdmin) return me.grWe && me.grTab ? [['order', 'Заказ'], ['grafik', 'График']] : [['order', 'Заказ']];   // Азиз: сб/вс в Рассвете
   const tasksLbl = 'Задачи' + (me.openTasks ? `<span class="tabcount">${me.openTasks}</span>` : '');
-  if (Array.isArray(me.acc)) return TAB_ALL.filter(x => me.acc.indexOf(x[0]) >= 0 || (me.lock || []).indexOf(x[0]) >= 0)   // «Управление» → «Персонал» (бот считает сам); закрытые — на своём месте, с замком
+  if (Array.isArray(me.acc)) return TAB_ALL.filter(x => me.acc.indexOf(x[0]) >= 0 || (me.lock || []).indexOf(x[0]) >= 0 || (x[0] === 'mgmt' && (canStaff() || (me.lock || []).indexOf('staff') >= 0)))   // «Управление» → «Сотрудники» (бот считает сам); закрытые — на своём месте, с замком
     .map(x => x[0] === 'tasks' && me.acc.indexOf('tasks') >= 0 ? ['tasks', tasksLbl] : x);
   const t = [['today', 'Сегодня'], ['count', 'Закрытие'], ['cash', 'Наличные'], ['tasks', tasksLbl], ['events', 'События'], ['fridge', 'Холодильник'], ['tk', 'Техкарты'], ['regs', 'Регламент']];
   if (me.isAdmin || (me.grTab && !me.isOwner && (me.statuses || {})[me.name] !== 'управляющий')) t.splice(5, 0, ['grafik', 'График']);   // владельцам и управляющим не нужна
-  if (me.isAdmin) t.push(['preps', 'Заготовки'], ['staff', 'Команда'], ['history', 'История']);
+  if (me.isAdmin) t.push(['preps', 'Заготовки'], ['history', 'История']);
   else if (me.isViewer) t.push(['history', 'История']);   // админ-наблюдатель: всё как у сотрудника + история закрытий
-  if (me.mgmt) t.push(['mgmt', 'Управление']);   // админ и те, кому он выдал доступ (js/14_mgmt.js)
+  if (me.mgmt || canStaff()) t.push(['mgmt', 'Управление']);   // админ и те, кому он выдал доступ (js/14_mgmt.js)
   return t;
 }
 // ---- свой порядок вкладок: зажал ~0,4 с → тащи → отпустил (хранится в боте, TABS_<id>) ----
 function sortTabs(t) {
-  const ord = String((me && me.tabOrder) || '').split(',').filter((k, i, a) => k && a.indexOf(k) === i);
+  let ord = String((me && me.tabOrder) || '').split(',');
+  if (ord.indexOf('mgmt') < 0) ord = ord.map(k => k === 'staff' ? 'mgmt' : k);   // «Команда» переехала в «Управление» — место в панели то же
+  ord = ord.filter((k, i, a) => k && a.indexOf(k) === i);
   if (!ord.length) return t;
   const by = {}; t.forEach(x => by[x[0]] = x);
   const out = ord.filter(k => by[k]).map(k => by[k]);
@@ -136,7 +143,6 @@ const TAB_ICO = {
   tk: '<path d="M5 4.5A1.5 1.5 0 0 1 6.5 3H19v18H6.5A1.5 1.5 0 0 1 5 19.5z"/><path d="M5 17.5A1.5 1.5 0 0 1 6.5 16H19M9 7.5h6"/>',
   regs: '<rect x="5" y="4" width="14" height="17" rx="2.5"/><path d="M9 4V2.8h6V4M8.5 10h7M8.5 13.5h7M8.5 17h4"/>',
   preps: '<path d="M8 3h8M8.5 3v2.5L6.5 8v10.5A2.5 2.5 0 0 0 9 21h6a2.5 2.5 0 0 0 2.5-2.5V8l-2-2.5V3"/><path d="M6.5 12.5h11"/>',
-  staff: '<circle cx="9" cy="8" r="3.2"/><path d="M3 19.5c.6-3.3 3-5 6-5s5.4 1.7 6 5"/><path d="M15.5 4.9a3.2 3.2 0 0 1 0 6.2M17.5 14.8c1.9.6 3.1 2.2 3.5 4.7"/>',
   history: '<path d="M3.5 12a8.5 8.5 0 1 0 2.5-6"/><path d="M3 4v4.5h4.5"/><path d="M12 7.5V12l3 2"/>',
   cifry: '<path d="M3.5 20.5h17"/><path d="M5 16.5l4.5-5 3.5 3 6-7"/><path d="M15 7.5h4v4"/>',
   mgmt: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
@@ -153,13 +159,14 @@ function tabbar() {
   document.body.appendChild(nav);
   const bar = nav.firstChild;
   initTabDrag(bar);
-  bar.addEventListener('click', e => {
+  bar.addEventListener('click', async e => {
     const b = e.target.closest('.tab'); if (!b || Date.now() - tabDragEnd < 400) return;
     if (b.dataset.tab === tab) {   // повторное нажатие на «Управление» внутри раздела — к списку разделов, как в iPhone
-      if (tab === 'mgmt' && typeof mgSub !== 'undefined' && mgSub) { mgGo(''); render.toTop = true; render().then(() => window.scrollTo(0, 0)); }
+      if (tab === 'mgmt') mgHome();
       return;
     }
     if (b.classList.contains('lock')) return tabLocked(b);
+    if (!(await mgAsk())) return;   // несохранённая правка в «Управлении»
     try { tg.HapticFeedback.selectionChanged(); } catch (er) {}
     tab = b.dataset.tab; lastResult = null; render(); window.scrollTo(0, 0);
   });
@@ -270,7 +277,7 @@ async function render() {
   if (keep) app.style.minHeight = app.offsetHeight + 'px';
   app.innerHTML = header() + srPill() + `<main id="main"></main>`;
   drawTabbar(tl0); netBanner(); srBind();   // srPill, srBind — строка поиска (18_search.js)
-  const mb = document.getElementById('meBtn'); if (mb) mb.onclick = () => { if (tab === 'profile') return; tab = 'profile'; render(); window.scrollTo(0, 0); };
+  const mb = document.getElementById('meBtn'); if (mb) mb.onclick = async () => { if (tab === 'profile' || !(await mgAsk())) return; tab = 'profile'; render(); window.scrollTo(0, 0); };
   const main = document.getElementById('main');
   let slow2 = 0;
   const slow = setTimeout(() => {

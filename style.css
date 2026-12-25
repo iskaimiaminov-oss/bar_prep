@@ -192,7 +192,7 @@
   .field input[readonly]{color:var(--olive);cursor:default}
   .pname{flex:1;min-width:0}
   .pname b{display:block;font-weight:500;font-size:16px;word-break:break-word}
-  .pname span{font-size:13px;color:var(--muted)}
+  .pname span:not(.stb){font-size:13px;color:var(--muted)}
   .tag{display:none;margin-left:6px;font-size:11px;font-weight:600;color:var(--warm);background:var(--warm-soft);padding:2px 7px;border-radius:999px;vertical-align:1px}
   .prow.low .tag{display:inline-block}
   .field{display:flex;align-items:center;background:var(--cream);border-radius:12px;padding:0 10px 0 4px;border:1.5px solid transparent;transition:var(--dur-fast) var(--ease-out)}
@@ -505,6 +505,7 @@
   .grcdot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--olive);margin-right:6px;vertical-align:middle}
   .sheet .sgm{margin:12px 0}
   #grcSBar[hidden]{display:none}
+  [data-pldr][hidden]{display:none}   /* иначе .btn{display:block} показывает «Отменить правки» без правок */
   .grctg{display:flex;gap:10px;align-items:flex-start;padding:8px 0;font-size:15px}
   .grctg input{width:20px;height:20px;flex:0 0 auto;margin-top:1px}
   .grchips .chip.on .grleft{color:inherit}

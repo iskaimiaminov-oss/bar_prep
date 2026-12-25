@@ -1,14 +1,30 @@
-// Файл «js/14_mgmt.js»: вкладка «Управление» (админ и те, кому он выдал доступ): подвкладки «Сообщения», «Персонал», «График» (настройки — js/08_grafik.js), «Журнал»
+// Файл «js/14_mgmt.js»: вкладка «Управление» (админ и те, кому он выдал доступ): разделы «Сообщения», «Сотрудники» (js/19_people.js), «График» (настройки — js/08_grafik.js), «Журнал»
 // Сообщения: все рассылки бота по расписанию (встроенные + свои) — текст-шаблон, время, частота, кому, вкл/выкл, проверка себе. Бот: 19_msgs.gs
 // с 24.12: mgSub = '' — верхний уровень (карточка «Бот работает» + список разделов); внутри раздела — только он и круглая «назад»
 let mgSub = '', bmD = null, bmEd = null, mgY = 0, mgTopY = 0;
-const MG_SUBS = [['attn', '⚠️ Внимание'], ['msgs', '✉️ Сообщения'], ['ppl', '👥 Персонал'], ['tabs', '🗂 Вкладки'], ['gr', '🗓 График'], ['close', '🌙 Закрытие'], ['flow', '📊 Расход'], ['log', '📜 Журнал']];
-const MG_DSC = { attn: 'Что требует решения: выдачи, просрочка, остатки', msgs: 'Что и когда бот присылает сам', ppl: 'Кому какие вкладки видны', tabs: 'Скрыть вкладку у всех', gr: 'Время смен, люди, правила сотрудников', close: 'Чек-лист закрытия смены', flow: 'Куда уходят заготовки, совет по нормам', log: 'Кто и что поменял в «Управлении»' };
+const MG_SUBS = [['attn', '⚠️ Внимание'], ['msgs', '✉️ Сообщения'], ['ppl', '👥 Сотрудники'], ['tabs', '🗂 Вкладки'], ['gr', '🗓 График'], ['close', '🌙 Закрытие'], ['flow', '📊 Расход'], ['log', '📜 Журнал']];
+const MG_DSC = { attn: 'Что требует решения: выдачи, просрочка, остатки', msgs: 'Что и когда бот присылает сам', ppl: 'Статус, день рождения, график и доступ', tabs: 'Скрыть вкладку у всех', gr: 'Режим потока, время смен, сколько людей', close: 'Чек-лист закрытия смены', flow: 'Куда уходят заготовки, совет по нормам', log: 'Кто и что поменял в «Управлении»' };
+const mgSubs = () => me.mgmt ? MG_SUBS : MG_SUBS.filter(x => x[0] === 'ppl');   // доступ только к сотрудникам (бывшая «Команда») — остального не видно
 // открыть раздел (k) или вернуться к списку (''): всё открытое внутри разделов сбрасываем
 function mgGo(k) {
+  plReset();
   mgSub = k || ''; flD = null; atD = null; clEd = null; bmEd = null; acEd = null; acD = null; grCfgD = null; grCfgP = null; grCfgS = null; mlD = null; mlF = ''; mlMore = 0; toD = null;
 }
-const mgDeep = () => (mgSub === 'msgs' && bmEd) || (mgSub === 'ppl' && acEd) || (mgSub === 'gr' && (grCfgP || grCfgS));   // внутри настройки — у неё своя «назад»
+const mgDeep = () => (mgSub === 'msgs' && bmEd) || (mgSub === 'gr' && grCfgS);   // внутри настройки — у неё своя «назад» (у «Сотрудников» — см. views.mgmt)
+// уходим из «Управления» или из раздела: есть несохранённое — спросить. true — можно уходить (черновик забыт)
+async function mgAsk() {
+  if (tab !== 'mgmt') return true;
+  const w = mgSub === 'ppl' || !me.mgmt ? plLost() : mgSub === 'gr' && grCfgS && (grcSNeed() || grcSTime()) ? 'Правки смены' : '';
+  if (!w) return true;
+  if (!(await confirmBox(w + ': не сохранено. Выйти без сохранения?'))) return false;
+  if (mgSub === 'gr') grCfgS = null; else plReset();
+  return true;
+}
+async function mgHome(y) {   // к списку разделов; у кого только «Сотрудники» — к списку людей
+  if (!(await mgAsk())) return;
+  if (!me.mgmt) plReset(); else if (mgSub) mgGo(''); else return;
+  render.toTop = true; await render(); window.scrollTo(0, y || 0);
+}
 function mgMenu() {
   return frzCard() + card(`<h2>Управление</h2>` + MG_SUBS.map(([k, l]) => { const [ic, ...nm] = l.split(' ');
     return `<div class="mgrow mgmenu" data-mgsub="${k}"><span class="mgic">${ic}</span><div class="mgtxt"><b>${esc(nm.join(' '))}</b><span>${esc(MG_DSC[k] || '')}</span></div><span class="mgchev">›</span></div>`; }).join(''));
@@ -20,10 +36,11 @@ const BM_WHO = [['all', 'Всем'], ['shift', 'Кто на смене'], ['ids'
 
 Object.assign(views, {
   async mgmt() {
+    if (!me.mgmt) { mgSub = 'ppl'; return plView(); }
     if (!MG_SUBS.some(x => x[0] === mgSub)) { mgSub = ''; return mgMenu(); }
     const subs = mgDeep() ? '' : backBtn('mgBack');
     if (mgSub === 'msgs') { bmD = bmD || await call('bmList'); return subs + (bmEd ? bmEdView() : bmListView()); }
-    if (mgSub === 'ppl') { acD = acD || await call('acList'); return subs + (acEd ? acEdView() : acListView()); }
+    if (mgSub === 'ppl') { const h = await plView(); return (h.startsWith('<button class="bkbtn"') ? '' : subs) + h; }   // у карточки и шаблона своя «назад»
     if (mgSub === 'tabs') { toD = toD || await call('toList'); return subs + toView(); }
     if (mgSub === 'gr') { grCfgD = grCfgD || await call('grCfg'); return subs + grCfgView(); }
     if (mgSub === 'log') { mlD = mlD || await call('mlList'); return subs + mlView(); }
@@ -136,8 +153,8 @@ Object.assign(binds, {
       document.querySelectorAll('[data-mgsub]').forEach(b => b.onclick = () => { mgTopY = window.scrollY; mgGo(b.dataset.mgsub); render.toTop = true; render().then(() => window.scrollTo(0, 0)); });
       return;
     }
-    const bk = $('mgBack'); if (bk) bk.onclick = () => { mgGo(''); render.toTop = true; render().then(() => window.scrollTo(0, mgTopY)); };
-    if (mgSub === 'ppl' && acD) return acBind();
+    const bk = $('mgBack'); if (bk) bk.onclick = () => mgHome(mgTopY);
+    if (mgSub === 'ppl') return plBind();
     if (mgSub === 'tabs' && toD) return toBind();
     if (mgSub === 'gr' && grCfgD) return grCfgBind();
     if (mgSub === 'log') return mlBind();
@@ -203,47 +220,21 @@ Object.assign(binds, {
     };
   }
 });
-// ---- «Персонал»: какие вкладки видны — шаблон по статусу + личные галочки поверх. Бот: 19b_access.gs ----
+// ---- Вкладки людей: шаблон по статусу + личные галочки поверх. Показывает карточка сотрудника (js/19_people.js), здесь — общие куски и экран шаблона. Бот: 19b_access.gs ----
 let acD = null, acEd = null;
 const acN = o => Object.keys(o).filter(k => o[k]).length + 1;   // +1 — «Сегодня» есть у всех
 const acTabsW = n => n + ' ' + (n % 10 === 1 && n % 100 !== 11 ? 'вкладка' : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20) ? 'вкладки' : 'вкладок');
-function acListView() {
-  const d = acD;
-  let out = card(`<h2>👥 Персонал</h2><p class="sub">Кому какие вкладки видны. Шаблон статуса — для всех с этим статусом, а человеку можно поставить свои галочки поверх шаблона. «Сегодня» есть у всех. Ничего не менял — всё как раньше</p>`);
-  out += card(`<h3 style="margin-top:0">Шаблоны по статусу</h3>` + d.tpl.map(t => `<div class="mgrow" data-actpl="${esc(t.st)}"><div class="mgtxt"><b>${stBadge(t.st).replace('margin-left:6px', '')}</b>
-    <span>${acTabsW(acN(t.on))}${t.own.length ? ' · ✏️ изменено: ' + t.own.length : ' · как обычно'}</span></div><span class="mgchev">›</span></div>`).join(''));
-  out += card(`<h3 style="margin-top:0">Люди</h3>` + (d.people.length ? d.people.map(p => `<div class="mgrow" data-acp="${esc(p.name)}">${avaHtml(p.name)}<div class="mgtxt"><b>${esc(p.name)}${stBadge(p.status)}</b>
-    <span>${acTabsW(acN(p.on))}${p.admin ? ' · 🛡 админ' : ''}${p.own.length ? ' · ✏️ свои: ' + p.own.length : ''}</span></div><span class="mgchev">›</span></div>`).join('') : '<p class="sub">Пока никого</p>'));
-  return out;
-}
-function acCur() { const d = acD, e = acEd; return !e ? null : e.t ? d.tpl.find(t => t.st === e.t) : d.people.find(p => p.name === e.p); }
-function acEdView() {
-  const d = acD, x = acCur(); if (!x) { acEd = null; return acListView(); }
-  const isT = !!acEd.t, base = isT ? x.def : x.base;
-  let h = isT ? `<h2>Шаблон ${stBadge(x.st)}</h2><p class="sub">Эти вкладки увидят все со статусом «${esc(ST_LABEL[x.st] || x.st)}». У кого стоят свои галочки — у них свои</p>`
-    : `<h2 style="display:flex;align-items:center;gap:10px">${avaHtml(x.name)}${esc(x.name)}</h2>
-      <h3>Статус</h3><div class="sgm">${ST_LIST.map(s => `<button class="chip ${x.status === s ? 'on' : ''}" data-acst="${esc(s)}">${esc(ST_LABEL[s])}</button>`).join('')}</div>
-      <p class="sub">Тот же статус, что в «Команде». От него берётся шаблон вкладок${x.admin ? '. 🛡 Админ — поэтому по умолчанию видит и админские вкладки' : ''}${!x.id ? '. Не подключён к боту — галочки заработают, когда подключится' : ''}</p>`;
-  h += `<h3>Вкладки</h3><div class="mgrow acrow"><div class="mgtxt"><b>Сегодня</b><span>есть у всех</span></div></div>`;
-  h += d.tabs.map(([k, l]) => {
-    const on = x.on[k], own = x.own.indexOf(k) >= 0, lock = k === 'mgmt' && !d.boss;
+const acTpls = () => acD.tpl, acTplNm = st => ST_LABEL[st] || st;
+function acTabsHtml(x, isT) {   // галочки вкладок: у шаблона (isT) или у человека
+  const base = isT ? x.def : x.base;
+  return `<div class="mgrow acrow"><div class="mgtxt"><b>Сегодня</b><span>есть у всех</span></div></div>` + acD.tabs.map(([k, l]) => {
+    const on = x.on[k], own = x.own.indexOf(k) >= 0, lock = k === 'mgmt' && !acD.boss;
     const sub = own ? (isT ? '✏️ изменено' : '✏️ лично') + ' · ' + (isT ? 'обычно' : 'по шаблону') + ' ' + (base[k] ? 'есть' : 'нет') : isT ? 'как обычно' : 'по шаблону';
-    return `<div class="mgrow acrow ${on ? '' : 'off'}"><div class="mgtxt"><b>${esc(l)}</b><span>${sub}${lock ? ' · выдаёт только главный админ' : ''}</span></div>
+    return `<div class="mgrow acrow ${on ? '' : 'off'}"><div class="mgtxt"><b>${esc(l)}</b><span>${sub}${k === 'staff' ? ' · раздел в «Управлении»' : ''}${lock ? ' · выдаёт только главный админ' : ''}</span></div>
       <label class="mgsw ${lock ? 'lock' : ''}" data-ack="${esc(k)}"><input type="checkbox" ${on ? 'checked' : ''} ${lock ? 'disabled' : ''} aria-label="${esc(l)}"><i></i></label></div>`;
-  }).join('');
-  if (x.own.length) h += `<button class="btn soft" id="acReset" style="margin-top:14px">↩️ ${isT ? 'Как было изначально' : 'Убрать личные галочки — как по шаблону'}</button>`;
-  return backBtn('acBack') + card(h);
+  }).join('') + (x.own.length ? `<button class="btn soft" id="acReset" style="margin-top:14px">↩️ ${isT ? 'Как было изначально' : 'Убрать личные галочки — как по шаблону'}</button>` : '');
 }
-function acBind() {
-  const $ = id => document.getElementById(id), go = y => { render.toTop = true; return render().then(() => window.scrollTo(0, y || 0)); };
-  const re = () => { const y = window.scrollY; render().then(() => window.scrollTo(0, y)); };
-  if (!acEd) {
-    document.querySelectorAll('[data-actpl]').forEach(r => r.onclick = () => { mgY = window.scrollY; acEd = { t: r.dataset.actpl }; go(0); });
-    document.querySelectorAll('[data-acp]').forEach(r => r.onclick = () => { mgY = window.scrollY; acEd = { p: r.dataset.acp }; go(0); });
-    return;
-  }
-  $('acBack').onclick = () => { acEd = null; go(mgY); };
-  const who = acEd.t ? { tpl: acEd.t } : { name: acEd.p };
+function acTabsBind(who, ask, re) {   // who — { tpl } или { name }
   document.querySelectorAll('[data-ack]').forEach(l => {
     const inp = l.querySelector('input');
     inp.onchange = async () => {
@@ -253,27 +244,25 @@ function acBind() {
       re();
     };
   });
-  document.querySelectorAll('[data-acst]').forEach(b => b.onclick = async () => {
-    const x = acCur(), s = x.status === b.dataset.acst ? '' : b.dataset.acst;
-    try {
-      acD = await call('acStatus', { name: x.name, status: s });
-      if (me.statuses) { if (s) me.statuses[x.name] = s; else delete me.statuses[x.name]; }
-      if (typeof cfg !== 'undefined' && cfg && cfg.statuses) { if (s) cfg.statuses[x.name] = s; else delete cfg.statuses[x.name]; }
-      try { tg.HapticFeedback.selectionChanged(); } catch (e) {}
-      re();
-    } catch (e) { toast(e.message); }
-  });
-  const rs = $('acReset'); if (rs) rs.onclick = async () => {
-    if (!(await confirmBox(acEd.t ? 'Вернуть шаблон к обычному?' : 'Убрать личные галочки? Останется как по шаблону статуса'))) return;
+  const rs = document.getElementById('acReset'); if (rs) rs.onclick = async () => {
+    if (!(await confirmBox(ask))) return;
     rs.disabled = true;
     try { acD = await call('acReset', who); toast('Готово'); re(); } catch (e) { toast(e.message); rs.disabled = false; }
   };
 }
-// ---- «Вкладки»: показывать / скрыть у всех (и у главного админа). Включённая — как в «Персонале». Бот: toList / toSave в 19b_access.gs (TABS_OFF) ----
+function acEdView() {   // экран шаблона статуса
+  const x = acD.tpl.find(t => t.st === acEd.t); if (!x) { acEd = null; return plListView(); }
+  return backBtn('acBack') + card(`<h2>Шаблон ${stBadge(x.st)}</h2><p class="sub">Эти вкладки увидят все со статусом «${esc(acTplNm(x.st))}». У кого стоят свои галочки — у них свои</p><h3>Вкладки</h3>` + acTabsHtml(x, true));
+}
+function acBind() {
+  document.getElementById('acBack').onclick = () => { acEd = null; plGo(mgY); };
+  acTabsBind({ tpl: acEd.t }, 'Вернуть шаблон к обычному?', plRe);
+}
+// ---- «Вкладки»: показывать / скрыть у всех (и у главного админа). Включённая — как в «Сотрудниках». Бот: toList / toSave в 19b_access.gs (TABS_OFF) ----
 let toD = null;
 function toView() {
   const lock = l => `<div class="mgrow acrow"><div class="mgtxt"><b>${l}</b><span>всегда показывается</span></div></div>`;
-  return card(`<h2>🗂 Вкладки</h2><p class="sub">Выключил — у сотрудников вкладка остаётся в панели с замком 🔒: открыть нельзя, бот не даст ей пользоваться. У админов и управляющих она работает как обычно. Включил — снова видна тем, кому разрешено в «Персонале»</p>`
+  return card(`<h2>🗂 Вкладки</h2><p class="sub">Выключил — у сотрудников вкладка остаётся в панели с замком 🔒: открыть нельзя, бот не даст ей пользоваться. У админов и управляющих она работает как обычно. Включил — снова видна тем, кому разрешено в «Сотрудниках»</p>`
     + lock('Сегодня') + toD.tabs.map(t => `<div class="mgrow acrow ${t.on ? '' : 'off'}"><div class="mgtxt"><b>${esc(t.l)}</b><span>${t.on ? 'показывается' : 'скрыта у всех'}</span></div>
       <label class="mgsw" data-tok="${esc(t.k)}"><input type="checkbox" ${t.on ? 'checked' : ''} aria-label="${esc(t.l)}"><i></i></label></div>`).join('') + lock('Управление'));
 }
@@ -287,13 +276,14 @@ function toBind() {
       if (!me.toFree) me.tabsOff = toD.tabs.filter(t => !t.on).map(t => t.k);   // админ/управляющий — у него вкладка не выключается
       if (!me.toFree && Array.isArray(me.acc) && me.acc.indexOf(k) >= 0) { me.acc = me.acc.filter(x => x !== k); me.lock = (me.lock || []).concat(k); }   // была у тебя — теперь с замком
       if (k === 'grafik' && !on && !me.toFree) me.grTab = false;
-      if (on) { try { Object.assign(me, await call('me')); } catch (e) {} }   // включили — кому видно, считает бот по «Персоналу»
+      if (on) { try { Object.assign(me, await call('me')); } catch (e) {} }   // включили — кому видно, считает бот по «Сотрудникам»
       const y = window.scrollY; render().then(() => window.scrollTo(0, y));
     };
   });
 }
 // ---- «Журнал»: кто, когда и что поменял в «Управлении» (MGMT_LOG, последние 300). Бот: mlog / mlList в 19_msgs.gs ----
 let mlD = null, mlF = '', mlMore = 0;
+const mlSec = s => s === 'Персонал' ? 'Сотрудники' : s;   // в боте раздел записей зовётся по-старому, чтобы старые записи не пропали
 const ML_SEC = { 'Сообщения': '✉️', 'Персонал': '👥', 'Вкладки': '🗂','График': '🗓', 'Заготовки': '🫙', 'Закрытие': '🌙' };
 function mlDay(ts) {
   const d = new Date(ts), t = new Date(), y = new Date(Date.now() - 864e5), same = (a, b) => a.toDateString() === b.toDateString();
@@ -303,13 +293,13 @@ function mlView() {
   const all = (mlD && mlD.items) || [], secs = Object.keys(ML_SEC).filter(s => all.some(x => x.sec === s));
   const list = all.filter(x => !mlF || x.sec === mlF), shown = list.slice(0, 60 + mlMore);
   let h = `<h2>📜 Журнал изменений</h2><p class="sub">Кто, когда и что поменял в «Управлении»: сообщения бота, доступы к вкладкам, статусы, настройки графика. Хранятся последние 300 записей</p>`;
-  if (secs.length > 1) h += `<div class="sgm">${[['', 'Все']].concat(secs.map(s => [s, ML_SEC[s] + ' ' + s])).map(([k, l]) => `<button class="chip ${mlF === k ? 'on' : ''}" data-mlf="${esc(k)}">${esc(l)}</button>`).join('')}</div>`;
+  if (secs.length > 1) h += `<div class="sgm">${[['', 'Все']].concat(secs.map(s => [s, ML_SEC[s] + ' ' + mlSec(s)])).map(([k, l]) => `<button class="chip ${mlF === k ? 'on' : ''}" data-mlf="${esc(k)}">${esc(l)}</button>`).join('')}</div>`;
   if (!shown.length) return card(h + `<div style="margin-top:8px">${emptyMini('Пока пусто — здесь появится всё, что поменяют в «Управлении»')}</div>`);
   let day = '';
   shown.forEach(x => {
     const dd = mlDay(x.ts), tm = new Date(x.ts).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
     if (dd !== day) { day = dd; h += `<h3>${esc(dd)}</h3>`; }
-    h += `<div class="mgrow mlrow"><div class="mgtime">${tm}</div><div class="mgtxt"><b>${esc(x.what)}</b><span>${ML_SEC[x.sec] || ''} ${esc(x.sec)} · ${esc(x.by)}</span></div></div>`;
+    h += `<div class="mgrow mlrow"><div class="mgtime">${tm}</div><div class="mgtxt"><b>${esc(x.what)}</b><span>${ML_SEC[x.sec] || ''} ${esc(mlSec(x.sec))} · ${esc(x.by)}</span></div></div>`;
   });
   if (list.length > shown.length) h += `<button class="btn soft" id="mlMore" style="margin-top:12px">Показать ещё (${list.length - shown.length})</button>`;
   return card(h);
